@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# Large or generated outputs (keep results CSVs that feed the report; ignore scratch)
+results/scratch/
+*.mp4
+*.gif
+
+# Fusion 360 local files (publish exported STEP/STL, not local caches)
+*.f3z
+*.f3d.bak

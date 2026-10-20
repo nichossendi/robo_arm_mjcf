@@ -1,0 +1,100 @@
+# robo_arm_mjcf
+
+**A reproducible CAD-to-MuJoCo pipeline and seeded benchmark for a 3D-printable, hobby-servo pick-and-place arm.**
+
+> **Status:** The environment check, requirements and evaluation protocol exist. The arm, pipeline and results do not exist yet. This README describes the plan and is updated as each part is finished. Nothing here has been validated on hardware, and all results will be simulation results.
+
+## What this project is
+
+robo_arm_mjcf designs a 5-DoF arm with a parallel gripper from scratch in Fusion 360, using parts that can be printed in PLA or PETG on a hobby printer and driven by common hobby servos (MG996R and SG90 class) and an ESP32. The project then builds the path from that CAD model to a physics simulation and measures how well the arm does a pick-and-place task.
+
+The aim is a result that someone else can reproduce and check, not a demo. The evaluation protocol is written down and frozen before any held-out run and every number in the documents is generated from results files.
+
+## What it will contain
+
+1. **A printable arm design.** Dimensions chosen from workspace and static-torque analysis before modelling, parts that fit a 170 mm print volume and a defined mounting interface so the same arm can later be fitted to a mobile base.
+2. **A CAD-to-simulation pipeline.** A script that turns Fusion 360 exports (meshes plus a parameter table) into a MuJoCo model, with tests that compare mass, centre of mass and kinematics against the CAD data.
+3. **A servo model.** Torque and speed limits, deadband, quantisation, backlash and latency, each switchable, so the cost of real hobby-servo behaviour can be measured.
+4. **Planning and perception.** Inverse kinematics, trajectories, a sampling-based collision-aware planner and an object pose estimate from rendered camera images.
+5. **A benchmark.** Seeded scenarios, success rate with 95% confidence intervals, prespecified ablations, a domain-randomisation sweep, and a failure taxonomy.
+6. **A sim-to-real gap table.** Each modelling assumption is listed with the hardware measurement that would replace it.
+
+## Scope
+
+In scope: the arm, the pipeline, the simulation, and the benchmark.
+
+Not in scope: a mobile base (a separate later project; only the mount interface is provided here), learning-based control, tactile sensing, and hardware experiments. A decision on building the arm is made after the simulation phase and recorded in `docs/BUILD_DECISION.md`.
+
+## Quick start
+
+Requires Python 3.10 and macOS on Apple silicon (other platforms are untested). From the repository root:
+
+```bash
+conda create -n robo_env python=3.10
+conda activate robo_env
+pip install -r requirements.txt
+python scripts/verify_mujoco.py
+```
+
+The last command checks that MuJoCo and NumPy import, that a dropped box comes to rest at the correct height, that an undamped pendulum conserves energy and that two identical runs give identical results. It should end with `OVERALL: PASS`. To open the MuJoCo viewer, run `python -m mujoco.viewer`.
+
+## Repository layout
+
+Directories marked *planned* are created as the work reaches them.
+
+```
+README.md            This file
+REQUIREMENTS.md      Testable requirements and their verification status
+PROTOCOL.md          Evaluation protocol (frozen by the git tag protocol-v1)
+requirements.txt     Pinned dependencies
+LICENSE              PolyForm Noncommercial 1.0.0 for code and documents
+LICENSE-CAD.md       CC BY-NC 4.0 notice for CAD, STL and design documents
+scripts/             Command-line entry points
+src/                 Library code (planned)
+tests/               Unit and integration tests (planned)
+cad/                 Fusion 360 exports, STL files, print notes (planned)
+docs/                Design, pipeline, servo model, results, limits (planned)
+results/             Per-episode results files (planned)
+reports/             Generated reports, never overwriting hand-written docs (planned)
+```
+
+## Method principles
+
+- **Fixed protocol before results.** Metrics, scenario families, seeds and ablations are in `PROTOCOL.md`. Development seeds are used for all tuning. The held-out seeds are run once per configuration.
+- **Reproducible by command.** One documented command per reported result, pinned software versions and deterministic seeding.
+- **Assumptions are explicit.** Servo and friction parameters are unmeasured modelling assumptions, listed in an assumption register with ranges and the measurement that would replace each.
+- **Honest reporting.** Every configuration is reported with its confidence interval whatever the outcome. Hypotheses are kept apart from findings.
+
+## Plan
+
+| Day | Focus | Status |
+|---|---|---|
+| 1 | Environment, requirements, evaluation protocol | in progress |
+| 2 | Kinematic and torque design in Python | not started |
+| 3 | CAD part 1: base, shoulder, links | not started |
+| 4 | CAD part 2: wrist, gripper, mount interface | not started |
+| 5 | CAD-to-MuJoCo pipeline | not started |
+| 6 | Simulation model with servo behaviour | not started |
+| 7 | Inverse kinematics and trajectories | not started |
+| 8 | Collision-aware planning | not started |
+| 9 | Perception | not started |
+| 10 | Integrated pick-and-place | not started |
+| 11 | Held-out benchmark | not started |
+| 12 | Ablations and domain randomisation | not started |
+| 13 | Optional module (grasp-type experiment or a thin ROS 2 wrapper) | not started |
+| 14 | Documentation, report, build-decision document | not started |
+
+## Limitations
+
+- Simulation only. Success rates in simulation do not predict success on a real arm.
+- Servo, friction and camera parameters are assumptions until measured on hardware.
+- The CAD design follows a common topology (a serial arm of revolute joints). What this project contributes is the pipeline and the benchmark, not a new arm kinematics.
+- The arm is a hobbyist and research prototype. It is not intended for safety-critical or medical use.
+
+## Licence
+
+This project is source-available, not open source. Code and documents are licensed under the PolyForm Noncommercial License 1.0.0 (`LICENSE`). CAD files, STL files and design documents are licensed under CC BY-NC 4.0 (`LICENSE-CAD.md`). You may read, run, modify and share the material for noncommercial purposes, including personal study, research and education. Commercial use needs a separate licence from the author, who can be contacted through the GitHub profile hosting this repository. The arm is designed from scratch. Third-party dimensions, such as servo datasheet values, are used with their sources recorded.
+
+## Author
+
+Nicholas Ssendikwanawa.
