@@ -1,6 +1,6 @@
 # REQUIREMENTS
 
-Status: **DRAFT v0.1.** Numbers marked *initial target* are revised after the torque and workspace analysis. Every revision is recorded in the change log at the end. Requirements are written so each can be verified by a test, a measurement or an inspection.
+Status: **v0.3** The area positions, actuation topology and arm dimensions were fixed on 26/10/2026 from the analysis in `docs/DESIGN.md`. Every revision is recorded in the change log at the end. Numbers still marked *initial target* have not been revised. Requirements are written so each can be verified by a test, a measurement or an inspection.
 
 ## 1. Purpose and scope
 
@@ -12,7 +12,7 @@ Design a 3D-printable, hobby-servo, 5-DoF pick-and-place arm with a parallel gri
 - Learning-based control (RL, imitation learning).
 - Tactile sensing and force feedback.
 - Real hardware experiments. A build decision is made after the simulation phase, documented in `docs/BUILD_DECISION.md`.
-- ROS 2. It is an optional module only.
+- ROS 2. It is an optional module.
 
 ## 3. Task definition
 
@@ -21,11 +21,12 @@ Frame convention: right-handed, +z up, +x forward from the arm base, +y left. `b
 | Item | Definition | Status |
 |---|---|---|
 | Object O1 | Cube, 30 mm side, 20 g | initial target |
-| Pick area | 80 mm x 80 mm square, centred at x = 180 mm, y = -90 mm | initial target |
-| Place area | 80 mm x 80 mm square, centred at x = 180 mm, y = +90 mm | initial target |
-| Object pose sampling | Position uniform in the pick area, yaw uniform in [0, 90 degrees) | fixed by protocol |
+| Pick area | 80 mm x 80 mm square, centred at x = 150 mm, y = -90 mm | (was x = 180 mm) |
+| Place area | 80 mm x 80 mm square, centred at x = 150 mm, y = +90 mm | (was x = 180 mm) |
+| Object pose sampling | Position uniform in the pick area; yaw uniform in [0, 90 degrees) | fixed by protocol |
 | Target sampling | Target centre uniform in the place area | fixed by protocol |
-| Farthest point from base axis | About 255 mm (corner of the pick or place area) | derived |
+| Farthest point from base axis | About 230 mm (corner of the pick or place area), nearest about 121 mm | derived |
+| Base-yaw range needed | 99.5 degrees (limit 110 degrees, see F-05) | derived |
 | Payload | 50 g at the gripper (object plus margin) | initial target |
 | Episode time limit | 30 s simulated time | fixed by protocol |
 
@@ -37,20 +38,22 @@ Verification status values: `not started`, `in progress`, `verified`, `failed`, 
 
 | ID | Requirement | Verification | Day | Status |
 |---|---|---|---|---|
-| F-01 | The arm has 5 revolute degrees of freedom plus 1 gripper actuator (6 servos in total). | Inspection of CAD and URDF | 4 | not started |
-| F-02 | At least 95% of 10,000 uniformly sampled points in the pick and place areas, at object-centre height, are reachable by inverse kinematics within joint limits. | Reachability script on the CAD-derived kinematics | 2, 7 | not started |
-| F-03 | At the worst-case pose carrying the payload, static joint torque is at most 1/1.5 of the derated servo torque of every joint (safety factor 1.5). Derated torque is defined by assumption A-01 in `PROTOCOL.md`. | Static torque script, results table | 2 | not started |
-| F-04 | The gripper opens to at least 40 mm and holds O1 under contact-based simulation. | Gripper test in simulation | 4, 10 | not started |
+| F-01 | The arm has 5 revolute degrees of freedom plus 1 gripper actuator. The shoulder joint (J2) is driven by two MG996R servos, so 7 servos are used in total: 4 MG996R (J1 yaw, J2 twice, J3 elbow), 2 MG90S (J4 wrist pitch, gripper) and 1 SG90 (J5 wrist roll). | Inspection of CAD and URDF | 4 | not started |
+| F-02 | At least 95% of 10,000 uniformly sampled points in the pick and place areas are reachable by inverse kinematics within joint limits, with the tool pointing down, at both object-centre height (15 mm) and approach height (75 mm). | Reachability script on the CAD-derived kinematics (`scripts/check_design.py`) | 2, 7 | design stage: verified 26/10/2026 (100.00% at both heights, seed 12345), to be repeated on the CAD dimensions |
+| F-03 | At the worst-case pose carrying the payload, static joint torque is at most 1/1.5 of the derated servo torque of every joint (safety factor 1.5), at 6.0 V. Derated torque is defined by assumption A-01 in `docs/PROTOCOL.md`. For the two-servo shoulder, the available torque is the sum of the two servos times the load-sharing efficiency of assumption A-11. The result is also reported at the ends of the A-01 range and at 4.8 V, a failure in those cases is reported, not waived. | Static torque script, results table | 2 | design stage: met at nominal (shoulder utilisation 0.634, limit 1.0); at derate 0.4 it is 0.951; in the combined weak, 4.8 V, 30% heavier case it is 1.317 and fails. To be repeated with CAD masses |
+| F-04 | The gripper opens to at least 50 mm and holds O1 under contact-based simulation. (46.5 mm is needed for a 20 degree yaw error and 4 mm lateral error each side; see `docs/DESIGN.md`.) | Gripper test in simulation | 4, 10 | not started |
+| F-05 | The base-yaw servo (J1) covers the yaw range of the pick and place areas, 99.5 degrees, within 110 degrees: the servo travel assumed in the design (120 degrees) minus a 10 degree margin. | `scripts/check_design.py` now, measured servo travel on the build | 2, 4 | design stage: met (99.5 against 110 degrees). Open until the real travel is measured |
+| F-06 | The base turret rotates on a bearing (thrust and radial) so that the weight and tipping moment of the arm do not act on the J1 servo output shaft. | CAD inspection | 3, 4 | not started |
 
 ### 4.2 Printability (P)
 
 | ID | Requirement | Verification | Day | Status |
 |---|---|---|---|---|
-| P-01 | Every printed part fits in a 170 x 170 x 170 mm bounding box. The assumed print bed is 180 x 180 mm until the real bed is measured. | Bounding-box check script on exported STLs | 3, 4 | not started |
+| P-01 | Every printed part fits in a 170 x 170 x 170 mm bounding box. Parts will be made by a third-party print service that has not been chosen yet, so the bed size is unknown and 180 x 180 mm is assumed. The assumption stands until a service is chosen. This limit is then checked against its stated build volume and changed if that is smaller. | Bounding-box check script on exported STLs | 3, 4 | not started |
 | P-02 | Structural wall thickness is at least 2.0 mm. | CAD measurement and inspection | 3, 4 | not started |
-| P-03 | Parts are printable in PLA or PETG. Overhangs steeper than 45 degrees are listed and either avoided or flagged as needing support. | Inspection, list in `cad/PRINT_NOTES.md` | 3, 4 | not started |
-| P-04 | Servo pockets and horn interfaces are dimensioned from public datasheets or the measured servo, with the source recorded. Initial clearance is 0.3 mm, to be calibrated with a test coupon. | Dimension table with sources | 3, 4 | not started |
-| P-05 | Fasteners are limited to a short list of common sizes (M3 and M4 assumed, availability to be confirmed before the build decision). | Fastener list in `cad/PRINT_NOTES.md` | 4 | not started |
+| P-03 | Parts are printable in PLA or PETG, or another FDM material the print service offers (recorded in `cad/PRINT_NOTES.md`). Overhangs steeper than 45 degrees are listed and either avoided or flagged as needing support. | Inspection, list in `cad/PRINT_NOTES.md` | 3, 4 | not started |
+| P-04 | Servo pockets and horn interfaces are dimensioned from public datasheets or the measured servo, with the source recorded. Initial clearance is 0.3 mm, to be calibrated with a test coupon that is included in the first order to the print service. | Dimension table with sources | 3, 4 | not started |
+| P-05 | Fasteners are limited to a short list of common sizes (M3 and M4 assumed; availability to be confirmed before the build decision). | Fastener list in `cad/PRINT_NOTES.md` | 4 | not started |
 
 ### 4.3 Mount interface and base-frame provisions (M)
 
@@ -67,13 +70,13 @@ These provisions let the same arm be mounted on a mobile base in a later project
 
 | ID | Requirement | Verification | Day | Status |
 |---|---|---|---|---|
-| S-01 | The MJCF/URDF is generated by a script from CAD exports (STL meshes plus a parameter table), not hand-edited. Per-body mass agrees with the Fusion report within 5%, total mass within 2%, and each centre of mass within 2 mm. | Automated test comparing against `cad/mass_properties.csv` | 5 | not started |
+| S-01 | The MJCF/URDF is generated by a script from CAD exports (STL meshes plus a parameter table), not hand-edited. Per-body mass agrees with the Fusion report within 5%, total mass within 2% and each centre of mass within 2 mm. | Automated test comparing against `cad/mass_properties.csv` | 5 | not started |
 | S-02 | Forward kinematics in simulation agrees with the analytic forward kinematics within 0.5 mm for 100 random joint configurations. | Unit test | 6 | not started |
 | S-03 | The servo model implements the parameters in the assumption register (torque limit, speed limit, deadband, quantisation, backlash, latency). Each parameter can be switched off independently. | Unit tests per parameter | 6 | not started |
 | S-04 | Physics timestep is 2 ms (500 Hz). The servo command update is 20 ms (50 Hz), matching a standard hobby-servo PWM frame. | Config inspection | 6 | not started |
 | S-05 | Benchmark runs are headless and need no viewer. The viewer is only for demonstrations. | Run on a machine session without a display | 11 | not started |
-| S-06 | Perception works from rendered camera images (an overhead RGB or RGB-D camera). Ground-truth pose is used only in the ablation named in `PROTOCOL.md`. | Code inspection and ablation run | 9 | not started |
-| S-07 | The environment is Python 3.10, MuJoCo 3.16.0, NumPy 2.2.6 on macOS Apple silicon, CPU only. | `scripts/verify_mujoco.py` and `requirements.txt` | 1 | verified (2026-10-20, author's machine: Python 3.10.22, NumPy 2.2.6, MuJoCo 3.16.0) |
+| S-06 | Perception works from rendered camera images (an overhead RGB or RGB-D camera). Ground-truth pose is used only in the ablation named in `docs/PROTOCOL.md`. | Code inspection and ablation run | 9 | not started |
+| S-07 | The environment is Python 3.10, MuJoCo 3.16.0, NumPy 2.2.6 on macOS Apple silicon, CPU only. | `scripts/verify_mujoco.py` and `requirements.txt` | 1 | verified (26/10/2026, author's machine: Python 3.10.22, NumPy 2.2.6, MuJoCo 3.16.0) |
 
 ### 4.5 Reproducibility (R)
 
@@ -89,7 +92,7 @@ These provisions let the same arm be mounted on a mobile base in a later project
 
 | ID | Requirement | Day | Status |
 |---|---|---|---|
-| D-01 | `README.md`, `REQUIREMENTS.md`, `PROTOCOL.md`, `REPRODUCING.md` | 1, 14 | in progress |
+| D-01 | `README.md`, `docs/REQUIREMENTS.md`, `docs/PROTOCOL.md`, `REPRODUCING.md` | 1, 14 | in progress |
 | D-02 | `docs/DESIGN.md` (arm design and torque analysis), `docs/PIPELINE.md` (CAD to simulation), `docs/SERVO_MODEL.md` | 2 to 6 | not started |
 | D-03 | `docs/RESULTS.md`, `docs/ERROR_ANALYSIS.md`, `docs/SIM2REAL_GAP.md`, `docs/LIMITATIONS_ETHICS.md`, `docs/BUILD_DECISION.md` | 11 to 14 | not started |
 | D-04 | Generated reports never overwrite hand-written documents. | all | in progress |
@@ -100,19 +103,33 @@ These provisions let the same arm be mounted on a mobile base in a later project
 
 | Item | Current knowledge |
 |---|---|
-| Printer | Available. Bed size unknown, 180 x 180 mm assumed. PLA and PETG available. |
-| Servos | MG996R-class (large joints) and SG90-class (gripper, wrist roll) intended. |
+| Printing | Third-party print service (no printer owned), not yet chosen. The design assumes a 180 x 180 mm bed and PLA or PETG, both are checked against the chosen service. Each print iteration costs a delivery round trip, so the first order should include a clearance test coupon and the parts most likely to need a second try. |
+| Servos | 4 MG996R (large joints, reported in stock by the author on 26/10/2026), 2 MG90S of the positional (not continuous-rotation) type, and 1 SG90, from Neriko Electronics. The MG996R travel is about 120 degrees: the author checked the official datasheet on 26/10/2026 (the supplier listing says 180 degrees). The design uses 120 degrees for every joint until the travel is measured. |
 | Controller | ESP32 available. Hardware PWM is enough for 6 servos. |
-| Servo power | No supply yet. Servos must never be powered from the ESP32 or a laptop USB port. A separate regulated supply with common ground is required. See the build-decision document. |
+| Servo power | No supply yet. Servos must never be powered from the ESP32 or a laptop USB port. A separate regulated supply with common ground is required, sized from measured currents. The datasheet gives 0.9 A running and 2.5 A stall per MG996R at 6 V, so a 12 V 2 A adapter is probably too small for the full arm (see `docs/SERVO_SPECS.md`). |
 | Tools | None beyond improvised. A multimeter is needed before any powered test. |
 | Computer | MacBook Pro, Apple silicon. Simulation on CPU. |
 
-## 6. Parameters to fix
+## 6. Parameters fixed (26/10/2026)
 
-Link lengths, joint limits, servo assignment per joint, derated torque, and the final pick and place area positions. Each becomes a row in `docs/DESIGN.md` and a change-log entry here.
+These are the design-stage values. The CAD starts from them,and `scripts/check_design.py` re-checks each dimension change. The study, the alternatives and the assumptions are in `docs/DESIGN.md`.
+
+| Parameter | Value |
+|---|---|
+| Pick and place area centres | x = 150 mm, y = -90 mm and +90 mm |
+| Actuation topology | dual shoulder (two MG996R on J2, load-sharing efficiency 0.8 assumed) |
+| L1 (shoulder to elbow) | 140 mm |
+| L2 (elbow to wrist) | 140 mm |
+| L3 (wrist to tool centre) | 100 mm |
+| z0 (shoulder axis height above the table) | 60 mm |
+| Servo assignment | J1, J2 (two), J3: MG996R. J4 and gripper: MG90S. J5: SG90 |
+| Joint travel assumed | 120 degrees per joint (MG996R datasheet) |
 
 ## 7. Change log
 
 | Date | Change | Reason |
 |---|---|---|
-| 2026-10-20 | v0.1 drafted | Start |
+| 2026-10-19 | v0.1 drafted | Day 1 |
+| 2026-10-20 | v0.2: L-02 licences changed from MIT and CC BY 4.0 to PolyForm Noncommercial 1.0.0 and CC BY-NC 4.0. S-07 marked verified. | The arm may become part of a product. The verification script passed on the author's machine. |
+| 2026-10-26 | v0.3: pick and place area centres moved from x = 180 mm to x = 150 mm (section 3). Dual-shoulder topology chosen and the seven-servo count recorded (F-01). F-02 and F-03 restated with the heights, supply voltage and two-servo rule and given design-stage results. F-04 raised from 40 mm to 50 mm. F-05 (base-yaw range) and F-06 (turret bearing) added. P-01, P-03 and P-04 changed for a third-party print service. Section 5 servo, power and printing rows updated. Section 6 filled with the fixed parameters. | Day 2 design study (`docs/DESIGN.md`): a single direct-drive shoulder servo fails F-03 at every area position tried, x = 150 mm gives the lowest torque, the opening of 40 mm is too small for a 20 degree yaw error. The author confirmed the choices on 26/10/2026. No simulation experiment had been run. |
+| 2026-10-26 | v0.3: MG996R travel of 120 degrees confirmed by the author from the official datasheet. Print service still not chosen; the default bed (180 x 180 mm) and materials (PLA, PETG) stand. This file and `docs/PROTOCOL.md` live in `docs/`. | Author's instructions. |

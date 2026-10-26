@@ -1,0 +1,76 @@
+# SERVO_SPECS
+
+Status: Values are **supplier listing claims** from Neriko Electronics, pasted by the author on 26/10/2026 and re-read on the product pages the same day. For the MG996R they were compared with one independent datasheet (a copy of the TowerPro datasheet hosted by Cornell ECE, read 26/10/2026). Nothing here is a bench value. Hobby-servo listings are often optimistic, which is why the design uses a usable-torque derating (assumption A-01 in `docs/PROTOCOL.md`, nominal 0.6, range 0.4 to 0.8).
+
+Source code: `src/robo_arm_mjcf/servos.py` (`CATALOGUE`). The values below match it.
+
+## Listed values
+
+| | MG996R | SG90 | MG90S |
+|---|---|---|---|
+| Listing | [link](https://nerikoelectronics.com/product/servo-mg996-13kg-180-degree-high-quality-UPYsqZ) | [link](https://nerikoelectronics.com/product/sg90-micro-servo-k2Jj0j) | [link](https://nerikoelectronics.com/product/mg90s-mg-90s-metal-gear-micro-servo-motor-BwnXse) |
+| Price on 26/10/2026 | UGX 25,000 | UGX 10,000 | UGX 20,000 |
+| Stock on 26/10/2026 | in stock | in stock | in stock |
+| Stall torque at 4.8 V (kg.cm) | 9 | 2.0 | 1.8 |
+| Stall torque at 6 V (kg.cm) | 11 | 2.2 | 2.2 (listed as "max stall torque") |
+| Speed at 4.8 V (s per 60 deg) | 0.19 | 0.09 | 0.10 |
+| Speed at 6 V (s per 60 deg) | 0.18 | 0.08 | not listed |
+| Travel (listed) | 180 deg | 180 deg | see conflict 2 |
+| Operating voltage | 4.8 to 6 V | 4.8 to 6 V | 4.8 to 6 V |
+| Gear | metal | plastic | metal |
+| Dead band (listed) | 5 us | 7 us | not listed |
+| Mass | 55 g | 10.5 g | 13.4 g |
+| Dimensions (mm) | 40.7 x 19.7 x 42.9 | 22.8 x 12.2 x 28.5 | not listed |
+
+Derived values (1 kg.cm = 0.0980665 N.m, computed by `src/robo_arm_mjcf/servos.py`; `tests/test_servos.py` checks the conversion constant, the MG996R value, the voltage interpolation and the derating, and the SG90 and MG90S rows follow from the same function):
+
+| | MG996R | SG90 | MG90S |
+|---|---|---|---|
+| Stall torque at 6 V (N.m) | 1.079 | 0.216 | 0.216 |
+| Usable torque at 6 V, derate 0.6 (N.m) | 0.647 | 0.129 | 0.129 |
+| Static torque allowed by F-03 (usable / 1.5) (N.m) | 0.431 | 0.086 | 0.086 |
+| No-load speed at 6 V (deg/s) | 333 | 750 | 600 (the 4.8 V value, 6 V not listed) |
+
+## Listing against the datasheet (MG996R only)
+
+| | Listing | Datasheet | What the design uses |
+|---|---|---|---|
+| Stall torque at 4.8 V / 6 V (kg.cm) | 9 / 11 | 9.4 / 11 | listing (the lower value at 4.8 V) |
+| Speed at 4.8 V / 6 V (s per 60 deg) | 0.19 / 0.18 | 0.17 / 0.14 | listing (slower) |
+| Travel | 180 deg | about 120 deg | **120 deg** |
+| Stall current at 6 V | not listed | 2.5 A | datasheet |
+| Running current at 6 V | not listed | 0.9 A | datasheet |
+| Mass, size | 55 g, 40.7 x 19.7 x 42.9 mm | consistent | listing |
+
+Mass, size and torque agree. The travel differs by a third, and it matters: the base yaw needs 99.5 degrees at the recommended layout (see `docs/DESIGN.md`), which fits 120 degrees but would not fit a 90 degree servo. The design therefore uses 120 degrees for every joint until the parts are measured. The datasheet is a single document for a servo that is also sold by many clones, the part Neriko ships may differ from it.
+
+## Conflicts and gaps in the listings (resolve before relying on the numbers)
+
+1. **MG996R: "13kg" in the product URL against 9 / 11 kg.cm in the listed specification.** The design uses the lower, listed values. A 13 kg.cm claim would not be credible next to an 11 kg.cm specification.
+2. **MG90S: "continuous 0-360 degrees" and "positional 0 to 180 degrees" are both listed.** A continuous-rotation servo cannot hold a position. Some sellers sell both variants under one name. Check the received part before using it for the wrist or gripper (command two different angles, see the checklist). The author will buy the positional type, check the received part anyway. If it is continuous rotation, replace it with an SG90 or an MG90S sold as positional.
+3. **MG90S: no 6 V speed and no dimensions.** The 4.8 V speed is used at 6 V (conservative). The servo pocket in the CAD cannot be dimensioned until a real part is measured.
+4. **Stall current is not listed for any of the three.** The MG996R datasheet gives 2.5 A stall and 0.9 A running at 6 V. For the SG90 and MG90S nothing was checked; measure them.
+5. **Travel is listed as 180 degrees for all three, but the MG996R datasheet says about 120 degrees.** The author checked the official datasheet on 26/10/2026 and confirmed 120 degrees. The design uses 120 degrees for every joint, including the micro servos, for which no datasheet was checked, until the parts are measured.
+6. **Dead band is listed in microseconds of pulse width.** Converting to degrees depends on the pulse range of the servo. With common ranges (about 11 us per degree) 5 us is roughly 0.4 to 0.6 degrees, consistent with the nominal 0.5 degrees of assumption A-04. This conversion is itself an assumption.
+
+## Bench measurements to make when the servos arrive
+
+Each one replaces an assumption and goes into `docs/SIM2REAL_GAP.md` with the date and method.
+
+| Measure | How | Replaces |
+|---|---|---|
+| Usable travel of each servo | Sweep the command, mark the horn against a protractor | span limit (120 deg) |
+| Holding torque at 6 V | Lever of known length on the horn, kitchen scale at the end, increase load until the horn slips or the servo stalls (do not hold a stall for more than a few seconds) | A-01 (derate 0.6) |
+| Speed | Phone slow-motion video over a known angle | A-02 |
+| Deadband and backlash | Small command reversals against a reference mark | A-03, A-04, A-05 |
+| Latency | Video of an LED toggled with the command against first horn motion | A-06 |
+| Stall current and running current | Multimeter in series with the servo supply, briefly | supply sizing |
+| MG90S behaviour | Command two different angles and check it holds position | conflict 2 |
+| Mass | Kitchen scale | the catalogue masses |
+
+## Power notes (relevant to the build phase only)
+
+- Servos must not be powered from a laptop USB port or the ESP32 3.3 V or 5 V pins.
+- **Correction to earlier advice.** An earlier note suggested that a 12 V 2 A adapter with an LM2596 buck module would make a 6 V supply of about 3 A. That was written from memory and the datasheet currents do not support it. Four MG996R servos moving at 0.9 A each draw about 3.6 A before the micro servos, and each can briefly draw 2.5 A when stalled or when a joint is pushed against its load. A 12 V 2 A adapter delivers at most 24 W, which is about 3.4 A at 6 V after conversion losses in the best case, and the adapter, not the buck module, becomes the limit. Treat this supply as undersized for the full arm until measured, and size it from the measured currents.
+- A more comfortable target is a supply that can deliver at least 5 A at 6 V, with the output set to 6.0 V on a multimeter before any servo is connected and the servo ground tied to the ESP32 ground. Whether the current actually needed is lower (the arm rarely moves all joints at once) is a bench question, not something this document establishes.
+- All results in this project are for 6.0 V. At 4.8 V the listed torques are lower (the robustness table in `reports/design_study.md` shows the effect).

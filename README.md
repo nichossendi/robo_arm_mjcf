@@ -2,28 +2,28 @@
 
 **A reproducible CAD-to-MuJoCo pipeline and seeded benchmark for a 3D-printable, hobby-servo pick-and-place arm.**
 
-> **Status:** The environment check, requirements and evaluation protocol exist. The arm, pipeline and results do not exist yet. This README describes the plan and is updated as each part is finished. Nothing here has been validated on hardware, and all results will be simulation results.
+> **Status:** The environment check, requirements, evaluation protocol and the kinematic and torque design study exist (`docs/DESIGN.md`). The CAD, pipeline and results do not exist yet. This README describes the plan and is updated as each part is finished. Nothing here has been validated on hardware and all results will be simulation results.
 
 ## What this project is
 
-robo_arm_mjcf designs a 5-DoF arm with a parallel gripper from scratch in Fusion 360, using parts that can be printed in PLA or PETG on a hobby printer and driven by common hobby servos (MG996R and SG90 class) and an ESP32. The project then builds the path from that CAD model to a physics simulation and measures how well the arm does a pick-and-place task.
+robo_arm_mjcf designs a 5-DoF arm with a parallel gripper from scratch in Fusion 360, using parts that can be printed in PLA or PETG (or a similar material) by a print service and driven by common hobby servos (MG996R and SG90 class) and an ESP32. The project then builds the path from that CAD model to a physics simulation and measures how well the arm does a pick-and-place task.
 
-The aim is a result that someone else can reproduce and check, not a demo. The evaluation protocol is written down and frozen before any held-out run and every number in the documents is generated from results files.
+The aim is a result that someone else can reproduce and check, not a demo. The evaluation protocol is written down and frozen before any held-out run, and every number in the documents is generated from results files.
 
 ## What it will contain
 
-1. **A printable arm design.** Dimensions chosen from workspace and static-torque analysis before modelling, parts that fit a 170 mm print volume and a defined mounting interface so the same arm can later be fitted to a mobile base.
+1. **A printable arm design.** Dimensions chosen from workspace and static-torque analysis before modelling, parts that fit a 170 mm print volume, and a defined mounting interface so the same arm can later be fitted to a mobile base.
 2. **A CAD-to-simulation pipeline.** A script that turns Fusion 360 exports (meshes plus a parameter table) into a MuJoCo model, with tests that compare mass, centre of mass and kinematics against the CAD data.
 3. **A servo model.** Torque and speed limits, deadband, quantisation, backlash and latency, each switchable, so the cost of real hobby-servo behaviour can be measured.
 4. **Planning and perception.** Inverse kinematics, trajectories, a sampling-based collision-aware planner and an object pose estimate from rendered camera images.
-5. **A benchmark.** Seeded scenarios, success rate with 95% confidence intervals, prespecified ablations, a domain-randomisation sweep, and a failure taxonomy.
+5. **A benchmark.** Seeded scenarios, success rate with 95% confidence intervals, prespecified ablations, a domain-randomisation sweep and a failure taxonomy.
 6. **A sim-to-real gap table.** Each modelling assumption is listed with the hardware measurement that would replace it.
 
 ## Scope
 
 In scope: the arm, the pipeline, the simulation, and the benchmark.
 
-Not in scope: a mobile base (a separate later project; only the mount interface is provided here), learning-based control, tactile sensing, and hardware experiments. A decision on building the arm is made after the simulation phase and recorded in `docs/BUILD_DECISION.md`.
+Not in scope: a mobile base (a separate later project; only the mount interface is provided here), learning-based control, tactile sensing and hardware experiments. A decision on building the arm is made after the simulation phase and recorded in `docs/BUILD_DECISION.md`.
 
 ## Quick start
 
@@ -43,24 +43,27 @@ The last command checks that MuJoCo and NumPy import, that a dropped box comes t
 Directories marked *planned* are created as the work reaches them.
 
 ```
-README.md            This file
-REQUIREMENTS.md      Testable requirements and their verification status
-PROTOCOL.md          Evaluation protocol (frozen by the git tag protocol-v1)
-requirements.txt     Pinned dependencies
-LICENSE              PolyForm Noncommercial 1.0.0 for code and documents
-LICENSE-CAD.md       CC BY-NC 4.0 notice for CAD, STL and design documents
-scripts/             Command-line entry points
-src/                 Library code (planned)
-tests/               Unit and integration tests (planned)
-cad/                 Fusion 360 exports, STL files, print notes (planned)
-docs/                Design, pipeline, servo model, results, limits (planned)
-results/             Per-episode results files (planned)
-reports/             Generated reports, never overwriting hand-written docs (planned)
+README.md                This file
+requirements.txt         Pinned dependencies
+pytest.ini               Test configuration (puts src/ on the import path)
+LICENSE                  PolyForm Noncommercial 1.0.0 for code and documents
+LICENSE-CAD.md           CC BY-NC 4.0 notice for CAD, STL and design documents
+docs/REQUIREMENTS.md     Testable requirements and their verification status
+docs/PROTOCOL.md         Evaluation protocol (frozen by the git tag protocol-v1)
+docs/DESIGN.md           Arm design and torque analysis
+docs/SERVO_SPECS.md      Servo values, sources and open conflicts
+scripts/                 Command-line entry points (environment check, design study, design check, document audit)
+src/robo_arm_mjcf/       Library code (kinematics, statics, servos, gripper, design study)
+tests/                   Unit and integration tests
+reports/                 Generated reports, never overwriting hand-written docs
+results/design/          Summary CSV of the design study (full sweeps are regenerated, not stored)
+cad/                     Fusion 360 exports, STL files, print notes (planned)
+results/                 Per-episode benchmark results (planned)
 ```
 
 ## Method principles
 
-- **Fixed protocol before results.** Metrics, scenario families, seeds and ablations are in `PROTOCOL.md`. Development seeds are used for all tuning. The held-out seeds are run once per configuration.
+- **Fixed protocol before results.** Metrics, scenario families, seeds and ablations are in `docs/PROTOCOL.md`. Development seeds are used for all tuning. The held-out seeds are run once per configuration.
 - **Reproducible by command.** One documented command per reported result, pinned software versions and deterministic seeding.
 - **Assumptions are explicit.** Servo and friction parameters are unmeasured modelling assumptions, listed in an assumption register with ranges and the measurement that would replace each.
 - **Honest reporting.** Every configuration is reported with its confidence interval whatever the outcome. Hypotheses are kept apart from findings.
@@ -69,8 +72,8 @@ reports/             Generated reports, never overwriting hand-written docs (pla
 
 | Day | Focus | Status |
 |---|---|---|
-| 1 | Environment, requirements, evaluation protocol | in progress |
-| 2 | Kinematic and torque design in Python | not started |
+| 1 | Environment, requirements, evaluation protocol | done |
+| 2 | Kinematic and torque design in Python | done (design decisions confirmed 26/10/2026) |
 | 3 | CAD part 1: base, shoulder, links | not started |
 | 4 | CAD part 2: wrist, gripper, mount interface | not started |
 | 5 | CAD-to-MuJoCo pipeline | not started |

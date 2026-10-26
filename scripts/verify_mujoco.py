@@ -3,7 +3,7 @@ Environment check for the robo_arm_mjcf project.
 
 Run from the repo root:  python scripts/verify_mujoco.py
 
-Why this replaces the earlier version: The `mujoco` pip wheel does not ship
+Why this replaces the earlier version: the `mujoco` pip wheel does not ship
 example models such as humanoid.xml, so loading them from site-packages fails.
 This script defines its models inline, so it has no file dependencies.
 
@@ -14,6 +14,7 @@ Checks (exit code 0 only if all pass):
   4. An undamped pendulum conserves total energy within a stated tolerance.
   5. Two identical runs give bit-identical results (determinism on this machine).
 """
+
 import sys
 from pathlib import Path
 
@@ -46,7 +47,7 @@ PENDULUM_MJCF = """
   </option>
   <worldbody>
     <body name = "rod_body" pos = "0 0 1">
-      <joint name = "hinge" type = "hinge" axis = "0 1 0" damping = "0"/>
+      <joint name = "hinge" type="hinge" axis = "0 1 0" damping = "0"/>
       <geom name = "rod" type = "capsule" fromto = "0 0 0 0.2 0 0" size = "0.005" mass = "0.05"/>
     </body>
   </worldbody>
@@ -94,13 +95,8 @@ def main():
     pend_model, pend_data, e0, e1 = simulate_pendulum()
 
     finite = bool(
-        np.all(np.isfinite(box_data.qpos))
-        and
-        np.all(np.isfinite(box_data.qvel))
-        and
-        np.all(np.isfinite(pend_data.qpos))
-        and
-        np.all(np.isfinite(pend_data.qvel))
+        np.all(np.isfinite(box_data.qpos)) and np.all(np.isfinite(box_data.qvel))
+        and np.all(np.isfinite(pend_data.qpos)) and np.all(np.isfinite(pend_data.qvel))
     )
     all_ok &= report(finite, f"state finite after {N_STEPS} steps")
 
@@ -123,8 +119,7 @@ def main():
     _, pend_data_2, _, _ = simulate_pendulum()
     det = bool(
         np.array_equal(box_data.qpos, box_data_2.qpos)
-        and
-        np.array_equal(pend_data.qpos, pend_data_2.qpos)
+        and np.array_equal(pend_data.qpos, pend_data_2.qpos)
     )
     all_ok &= report(det, "two identical runs give identical final states")
 

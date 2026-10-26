@@ -7,7 +7,7 @@ __pycache__/
 # macOS
 .DS_Store
 
-# Large or generated outputs (keep results CSVs that feed the report; ignore scratch)
+# Large or generated outputs (keep results CSVs that feed the report, ignore scratch)
 results/scratch/
 *.mp4
 *.gif
@@ -15,3 +15,7 @@ results/scratch/
 # Fusion 360 local files (publish exported STEP/STL, not local caches)
 *.f3z
 *.f3d.bak
+
+# Full sweep outputs (about 10 MB, rebuilt in about a minute by scripts/design_study.py).
+# results/design/summary_best_per_topology.csv is small and IS kept in git.
+results/design/sweep_*.csv

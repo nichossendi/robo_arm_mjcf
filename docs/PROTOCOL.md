@@ -1,6 +1,6 @@
 # PROTOCOL
 
-Status: **v1** This document is the frozen evaluation protocol once the commit containing it is tagged `protocol-v1`. After the tag, changes are allowed only through the amendment log in section 12. Nothing in this protocol may be changed because of what a held-out result looked like.
+Status: **v1, reviewed by the author on 20/10/2026, amended on 26/10/2026 before any experiment (section 12).** This document is the frozen evaluation protocol once the commit containing it is tagged `protocol-v1`. After the tag, changes are allowed only through the amendment log in section 12. Nothing in this protocol may be changed because of what a held-out result looked like.
 
 ## 1. Questions
 
@@ -19,9 +19,9 @@ No other comparisons are reported as findings. Anything else is labelled explora
 |---|---|---|
 | S0 | Fixed nominal object pose and target. No randomness. | Sanity checks on development seeds only. Never reported as a headline. |
 | S1 | Object pose random in the pick area, target random in the place area, no obstacles. | Headline, ablations, randomisation curve |
-| S2 | As S1, plus 2 static cylindrical obstacles (15 mm radius, 100 mm tall) placed at random in the corridor x in [120, 240] mm, y in [-45, 45] mm, at least 40 mm from the object footprint and the target zone. | Headline, ablations, randomisation curve |
+| S2 | As S1, plus 2 static cylindrical obstacles (15 mm radius, 100 mm tall) placed at random in the corridor x in [100, 200] mm, y in [-45, 45] mm, at least 40 mm from the object footprint and the target zone. | Headline, ablations, randomisation curve |
 
-Areas and object are defined in `REQUIREMENTS.md` section 3. A scenario is a pure function of (seed, family): the random generator is `numpy.random.default_rng(numpy.random.SeedSequence([seed, family_id]))`. Scenarios whose initial object pose or target is in collision with an obstacle are rejected and redrawn from the same generator. Cases where no collision-free solution exists are not removed. They count as failures (category `planning_failure`).
+Areas and object are defined in `docs/REQUIREMENTS.md` section 3. A scenario is a pure function of (seed, family): the random generator is `numpy.random.default_rng(numpy.random.SeedSequence([seed, family_id]))`. Scenarios whose initial object pose or target is in collision with an obstacle are rejected and redrawn from the same generator. Cases where no collision-free solution exists are not removed. They count as failures (category `planning_failure`).
 
 ## 3. Seeds
 
@@ -83,8 +83,8 @@ Each failed episode gets exactly one category, set by an **earliest-event rule**
 
 | Category | Definition |
 |---|---|
-| sim_instability | NaN or non-finite state, or a MuJoCo warning that stops the episode |
-| perception_failure | No object detected, or position error above 20 mm, or yaw error above 20 degrees at the time the grasp is planned |
+| sim_instability | NaN or non-finite state or a MuJoCo warning that stops the episode |
+| perception_failure | No object detected or position error above 20 mm or yaw error above 20 degrees at the time the grasp is planned |
 | planning_failure | No inverse-kinematics solution or no collision-free plan found within the planning time limit |
 | collision | Arm collision or obstacle displacement as in success criteria 5 and 6 |
 | grasp_failure | Object centre not at least 30 mm above its starting height after the lift |
@@ -111,8 +111,9 @@ None of these values has been measured on hardware. They are modelling assumptio
 | A-08 | Object mass | 20 g | 14 to 26 g | Kitchen scale |
 | A-09 | Camera extrinsic perturbation (position, orientation) | 0 mm, 0 degrees | 0 to 3 mm, 0 to 1 degree | Calibration residual against a printed target |
 | A-10 | Image noise (Gaussian, standard deviation of pixel intensity) | 2 of 255 | 0 to 6 of 255 | Camera sensor noise measurement |
+| A-11 | Load-sharing efficiency of the two MG996R servos driving the shoulder (1.0 = their torques add fully) | 0.8 | 0.6 to 1.0 | Bench test: hold a known load on the joint with one servo and with both, compare the load at which the horn slips. The range is a judgement; no source was found |
 
-The datasheet torque and speed values for the chosen servos go into `docs/DESIGN.md` on Day 2, with the source of each number.
+The datasheet torque and speed values for the chosen servos, with the source of each number, are in `docs/SERVO_SPECS.md`. Their use in the design is in `docs/DESIGN.md`.
 
 ## 9. Conduct rules
 
@@ -140,4 +141,7 @@ For each assumption in section 8, `docs/SIM2REAL_GAP.md` records the nominal val
 
 | Date | Section | Change | Reason | Results seen before change? |
 |---|---|---|---|---|
-| 2026-10-20 | all | v0.1 drafted | Start | no |
+| 2026-10-19 | all | v0.1 drafted | Day 1 | no |
+| 2026-10-20 | all | Reviewed by the author and accepted as v1. Wording of the status line changed. No protocol values changed. | Freeze before any experiment | no |
+| 2026-10-26 | 2 (S2 corridor) | Obstacle corridor x range changed from [120, 240] mm to [100, 200] mm. | The pick and place areas moved from x = 180 mm to x = 150 mm (`docs/REQUIREMENTS.md` v0.3). With the old corridor the arm cannot lift the cube over an obstacle at its far end (highest tool-centre height 66 mm against the 125 mm needed). With the new corridor the farthest obstacle position is 205 mm from the base axis, where the design reaches 129.5 mm. A wider corridor of [90, 210] mm fails (116.9 mm). | no (no experiment run) |
+| 2026-10-26 | 8 (A-11) | Added assumption A-11, load-sharing efficiency of the two-servo shoulder, nominal 0.8, range 0.6 to 1.0 at k = 1. | The dual-shoulder topology was chosen in the design study, which assumes 0.8. The assumption was previously unlisted. The range is a judgement. | no (no experiment run) |
