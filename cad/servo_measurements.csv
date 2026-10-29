@@ -1,0 +1,12 @@
+parameter,provisional_mm,measured_mm,how_to_measure
+boss_h,5,,"Height of the output spline boss above the case lid (calipers, depth gauge end)"
+shaft_from_end,10,,Output shaft axis to the nearer end of the case body (not the flange)
+flange_bottom,27,,Case bottom to the underside of the mounting flange
+flange_t,2.5,,Thickness of the mounting flange
+flange_len,54,,"Overall length across the flange, end to end"
+hole_spacing_long,49.5,,Centre to centre of the mounting holes at the two ends
+hole_pair_spacing,10,,Centre to centre of the two holes at one end
+hole_d,4.5,,Diameter of a flange hole
+horn_stack,3,,How far the mounted horn plate stands above the spline end
+horn_d,22,,Diameter of the round horn disc
+horn_screw_r,9,,Radius of the circle through the horn's screw holes

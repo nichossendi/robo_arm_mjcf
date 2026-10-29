@@ -10,7 +10,7 @@ from robo_arm_mjcf.study import (
     sensitivity, wrist_tilt_table,
 )
 
-XY = task_points(300, seed = 0, x_centre = 180.0)   # the superseded v0.2 areas; hand calculations below use them
+XY = task_points(300, seed = 0, x_centre = 180.0)   # the superseded v0.2 areas, the hand calculations below use them
 XY_NEAR = task_points(300, seed = 0, x_centre = 150.0)
 REACHABLE = dict(L1 = 140.0, L2 = 140.0, L3 = 100.0, z0 = 100.0)  # reaches every point of XY at both heights
 SMALL = candidate_designs(l12 = (120, 140), l3 = (100,), z0 = (80, 100))
@@ -39,8 +39,8 @@ def test_reachable_design_gets_finite_numbers():
     assert all(math.isfinite(x) for x in (r.tau_shoulder, r.util_shoulder, r.reach_ratio_max, r.yaw_util))
 
 def test_reach_margin_rule_is_enforced():
-    # Full-extension design in the near-area scenario passes; the same arm against the far areas
-    # reaches every point but has too little margin, and geometry must say so.
+    # Full-extension design in the near-area scenario passes, the same arm against the far areas
+    # reaches every point but has too little margin and geometry must say so.
     near = evaluate_design(D(), XY_NEAR)
     far = evaluate_design(D(), XY)
     assert near.reach_ratio_max <= REACH_MARGIN
@@ -154,3 +154,31 @@ def test_areas_too_close_to_the_base_exceed_the_yaw_span():
     from robo_arm_mjcf.study import yaw_ok, yaw_span_deg
     xy = task_points(50, seed = 1, x_centre = 100.0)
     assert yaw_span_deg(xy) > 110.0 and not yaw_ok(xy)
+
+def test_sharing_efficiency_scales_only_the_shoulder_utilisation():
+    from robo_arm_mjcf.statics import ArmDesign
+    d = ArmDesign(140, 140, 115, 75, "dual_shoulder")
+    base = evaluate_design(d, XY_NEAR)
+    low = evaluate_design(d, XY_NEAR, sharing = 0.6)
+    assert low.util_shoulder == pytest.approx(base.util_shoulder * 0.8 / 0.6)
+    assert low.util_elbow == pytest.approx(base.util_elbow)
+    assert low.util_wrist == pytest.approx(base.util_wrist)
+
+def test_raising_z0_and_l3_together_leaves_the_results_unchanged():
+    from robo_arm_mjcf.statics import ArmDesign
+    a = evaluate_design(ArmDesign(140, 140, 100, 60, "dual_shoulder"), XY_NEAR)
+    b = evaluate_design(ArmDesign(140, 140, 115, 75, "dual_shoulder"), XY_NEAR)
+    assert b.reach_fraction == a.reach_fraction == 1.0
+    assert b.util_shoulder == pytest.approx(a.util_shoulder, rel = 1e-9)
+    assert b.fold_max_deg == pytest.approx(a.fold_max_deg, abs = 1e-9)
+    assert b.reach_ratio_max == pytest.approx(a.reach_ratio_max, abs = 1e-9)
+
+def test_chosen_cad_design_gives_the_day2_results():
+    """L3 = 120 and z0 = 80 (CAD) against L3 = 100 and z0 = 60 (study): same wrist position relative to the shoulder."""
+    from robo_arm_mjcf import cad_params as P
+    a = evaluate_design(P.DAY2_EQUIVALENT, XY_NEAR)
+    b = evaluate_design(P.CHOSEN, XY_NEAR)
+    for field in ("reach_fraction", "span2_deg", "span3_deg", "span4_deg", "fold_max_deg", "reach_ratio_max",
+                  "tau_shoulder", "tau_elbow", "util_shoulder", "util_elbow", "moving_mass_g", "yaw_util"):
+        assert getattr(b, field) == pytest.approx(getattr(a, field), rel = 1e-9, abs = 1e-9), field
+    assert b.elbow_zmin_mm == pytest.approx(a.elbow_zmin_mm + 20.0)     # only the absolute elbow height changes, in the safe direction

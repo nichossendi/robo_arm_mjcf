@@ -5,7 +5,7 @@ A design is 'geometrically feasible' if the arm can reach every sampled pick and
 place point at three heights with the tool pointing straight down, within the
 servo angular span, the elbow fold limit and the elbow height limit. Among those,
 designs are ranked by the largest torque utilisation of any joint (F-03 requires
-utilisation <= 1). All inputs are design-stage assumptions; see docs/DESIGN.md.
+utilisation <= 1). All inputs are design-stage assumptions, see docs/DESIGN.md.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ import numpy as np
 from .kinematics import ik_planar, span_deg, task_points, to_polar
 from .servos import CATALOGUE, V_HIGH
 from .statics import (
-    SAFETY_FACTOR, ArmDesign, MassAssumptions, TOPOLOGIES, capacity_nm, joint_torques,
+    PARALLEL_EFFICIENCY, SAFETY_FACTOR, ArmDesign, MassAssumptions, TOPOLOGIES, capacity_nm, joint_torques,
     moving_mass_kg, utilisation, yaw_inertia,
 )
 
@@ -33,8 +33,8 @@ ELBOW_MIN_Z_MM = 40.0                # elbow must stay this far above the table 
 REACH_MARGIN = 0.95                  # wrist-to-shoulder distance must stay <= this fraction of L1 + L2 (avoids near-singular poses)
 YAW_MOVE_TIME_S = 1.0                # pick-to-place yaw move time for the dynamic yaw check
 
-# Design-rule grid (mm). L <= 140 so a link plus its end bosses fits a 170 mm print volume,
-# L3 >= 95 is the estimated height of the wrist-roll servo + gripper stack (checked later in CAD).
+# Design-rule grid (mm). L <= 140 so a link plus its end bosses fits a 170 mm print volume.
+# L3 >= 95 is the estimated height of the wrist-roll servo + gripper stack (checked in CAD).
 L12_GRID = tuple(range(100, 141, 5))
 L3_GRID = tuple(range(95, 126, 5))
 Z0_GRID = tuple(range(60, 121, 10))
@@ -89,7 +89,8 @@ class Result:
         }
 
 def evaluate_design(design: ArmDesign, xy: np.ndarray, heights: Iterable[float] = HEIGHTS_MM,
-                    a: MassAssumptions = MassAssumptions(), volts: float = V_HIGH, derate: float = 0.6) -> Result:
+                    a: MassAssumptions = MassAssumptions(), volts: float = V_HIGH, derate: float = 0.6,
+                    sharing: float = PARALLEL_EFFICIENCY) -> Result:
     """
     Evaluate one design over task points xy (mm) at every height, tool pointing down.
 
@@ -111,7 +112,7 @@ def evaluate_design(design: ArmDesign, xy: np.ndarray, heights: Iterable[float] 
                       worst_shoulder_z_mm = nan, moving_mass_g = mass_g, yaw_util = nan, geometric_ok = False)
     tau = joint_torques(design, th2, th3, th4, a)
     taumax = tuple(float(x.max()) for x in tau)
-    u = utilisation(design, taumax, volts, derate)
+    u = utilisation(design, taumax, volts, derate, sharing)
     i_worst = int(np.argmax(tau[0]))
     elbow_z = design.z0 + design.L1 * np.sin(th2)
     fold = float(np.degrees(np.abs(th3).max()))
@@ -136,7 +137,8 @@ def evaluate_design(design: ArmDesign, xy: np.ndarray, heights: Iterable[float] 
                   geometric_ok = geometric_ok)
 
 def yaw_span_deg(xy: np.ndarray) -> float:
-    """Base-yaw (J1) range in degrees needed to face every point of xy (mm).
+    """
+    Base-yaw (J1) range in degrees needed to face every point of xy (mm).
 
     This depends only on where the pick and place areas are, not on the arm design. The extremes are
     at the corners of the areas, so xy must include the corners (task_points does with include_corners).
@@ -167,7 +169,7 @@ def best_per_topology(results: List[Result], n: int = 5) -> Dict[str, List[Resul
     out: Dict[str, List[Result]] = {}
     for t in TOPOLOGIES:
         rows = [r for r in results if r.design.topology == t and r.geometric_ok]
-        rows.sort(key=lambda r: (round(r.util_max, 3), r.moving_mass_g, r.design.L1 + r.design.L2))
+        rows.sort(key = lambda r: (round(r.util_max, 3), r.moving_mass_g, r.design.L1 + r.design.L2))
         out[t] = rows[:n]
     return out
 
@@ -207,7 +209,6 @@ def max_tcp_height_mm(design: ArmDesign, r_mm: float, margin: float = 1.0) -> fl
 def select(results: List[Result], topology: str, max_reach_ratio: float = 0.92, max_fold_deg: float = 125.0) -> List[Result]:
     """
     Geometrically feasible designs of a topology with some slack, best (lowest max utilisation) first.
-
     max_reach_ratio < REACH_MARGIN and max_fold_deg < ELBOW_FOLD_MAX_DEG keep the pick away from
     the boundary of the feasible set, where a small modelling error would make the design infeasible.
     Ties on utilisation (3 decimals) are broken by moving mass, link-length sum, L3, then z0.
@@ -241,7 +242,6 @@ def margin_cost_table(results: List[Result], topology: str, caps = (0.95, 0.92, 
 def breakeven_derate(result: Result, derate: float = 0.6) -> float:
     """
     Usable-torque fraction (of listed 6 V stall torque) at which the worst joint just meets F-03.
-
     Utilisation is inversely proportional to the derate, so break-even = derate * util_max.
     """
     return derate * result.util_max

@@ -35,7 +35,7 @@ PARALLEL_EFFICIENCY = 0.8  # two servos on one joint do not share load perfectly
 
 @dataclass(frozen = True)
 class MassAssumptions:
-    """Design-stage mass assumptions (all replaced by CAD values later)."""
+    """Design-stage mass assumptions (all replaced by CAD values later on)."""
     structure_g_per_mm: float = 0.30   # printed link, hollow section with walls and some infill
     wire_g_per_mm: float = 0.02        # servo lead along a link
     rod_g_per_mm: float = 0.15         # parallelogram rod (remote elbow only)
@@ -94,7 +94,7 @@ def mass_points(design: ArmDesign, a: MassAssumptions = MassAssumptions(), inclu
     for i in range(design.n_shoulder_servos):
         add(sh.mass_g, 0, 0.0, f"shoulder servo {i + 1}")
 
-    # Elbow servo: on the upper arm at the elbow, or on the turret if driven remotely.
+    # Elbow servo: on the upper arm at the elbow or on the turret if driven remotely.
     if design.topology == "remote_elbow":
         add(el.mass_g, 0, 0.0, "elbow servo (turret)")
         add(a.rod_g_per_mm * design.L1 * k, 1, design.L1 / 2.0, "parallelogram rod")
@@ -197,11 +197,17 @@ def moving_mass_kg(design: ArmDesign, a: MassAssumptions = MassAssumptions(), in
     """Total mass of all point masses (servos, structure, hardware), optionally with payload."""
     return float(sum(p.mass_kg for p in mass_points(design, a, include_payload)))
 
-def capacity_nm(design: ArmDesign, joint: str, volts: float = V_HIGH, derate: float = 0.6) -> float:
-    """Usable torque capacity of the servo(s) driving a joint: 'shoulder', 'elbow' or 'wrist'."""
+def capacity_nm(design: ArmDesign, joint: str, volts: float = V_HIGH, derate: float = 0.6,
+                sharing: float = PARALLEL_EFFICIENCY) -> float:
+    """
+    Usable torque capacity of the servo(s) driving a joint: 'shoulder', 'elbow' or 'wrist'.
+
+    `sharing` is the load-sharing efficiency of two servos on one joint (assumption A-11). It applies only
+    to the two-servo shoulder.
+    """
     if joint == "shoulder":
         n = design.n_shoulder_servos
-        eff = PARALLEL_EFFICIENCY if n > 1 else 1.0
+        eff = sharing if n > 1 else 1.0
         return n * eff * CATALOGUE[design.shoulder_servo].usable_torque_nm(volts, derate)
     if joint == "elbow":
         return CATALOGUE[design.elbow_servo].usable_torque_nm(volts, derate)
@@ -209,10 +215,12 @@ def capacity_nm(design: ArmDesign, joint: str, volts: float = V_HIGH, derate: fl
         return CATALOGUE[design.wrist_servo].usable_torque_nm(volts, derate)
     raise ValueError(f"unknown joint {joint!r}")
 
-def utilisation(design: ArmDesign, tau: Tuple, volts: float = V_HIGH, derate: float = 0.6) -> Tuple:
+def utilisation(design: ArmDesign, tau: Tuple, volts: float = V_HIGH, derate: float = 0.6,
+               sharing: float = PARALLEL_EFFICIENCY) -> Tuple:
     """Per-joint utilisation = SAFETY_FACTOR * torque / capacity. F-03 requires <= 1."""
     return tuple(
-        SAFETY_FACTOR * t / capacity_nm(design, j, volts, derate) for t, j in zip(tau, ("shoulder", "elbow", "wrist"))
+        SAFETY_FACTOR * t / capacity_nm(design, j, volts, derate, sharing)
+        for t, j in zip(tau, ("shoulder", "elbow", "wrist"))
     )
 
 def with_assumptions(a: MassAssumptions, **kw) -> MassAssumptions:

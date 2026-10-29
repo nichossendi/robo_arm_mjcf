@@ -111,7 +111,7 @@ None of these values has been measured on hardware. They are modelling assumptio
 | A-08 | Object mass | 20 g | 14 to 26 g | Kitchen scale |
 | A-09 | Camera extrinsic perturbation (position, orientation) | 0 mm, 0 degrees | 0 to 3 mm, 0 to 1 degree | Calibration residual against a printed target |
 | A-10 | Image noise (Gaussian, standard deviation of pixel intensity) | 2 of 255 | 0 to 6 of 255 | Camera sensor noise measurement |
-| A-11 | Load-sharing efficiency of the two MG996R servos driving the shoulder (1.0 = their torques add fully) | 0.8 | 0.6 to 1.0 | Bench test: hold a known load on the joint with one servo and with both, compare the load at which the horn slips. The range is a judgement; no source was found |
+| A-11 | Load-sharing efficiency of the two MG996R servos driving the shoulder (1.0 = their torques add fully) | 0.8 | 0.6 to 0.95 | Bench test, after trimming the two servos against each other for minimum idle current: hold a known load on the joint with one servo and with both, compare the load at which the horn slips. Range from the model in `src/robo_arm_mjcf/sharing.py` (each servo a saturating proportional controller, rest-position offset 0.5 to 2.0 degrees, from the A-04 deadband range plus 0.5 degrees of trim residual, backlash excluded because gravity loads the shoulder in one direction, saturation error 2.5 to 15 degrees) gives 0.6 to 0.98, central value 0.93, the upper end is rounded down to 0.95 and the nominal is deliberately below the central value. The saturation error range is a judgement, not a datasheet value |
 
 The datasheet torque and speed values for the chosen servos, with the source of each number, are in `docs/SERVO_SPECS.md`. Their use in the design is in `docs/DESIGN.md`.
 
@@ -121,7 +121,7 @@ The datasheet torque and speed values for the chosen servos, with the source of 
 2. **Development.** All tuning, debugging and parameter choices use development seeds only.
 3. **Single run.** Each (configuration, family) cell runs once on the HO seeds. All cells are reported. No cell is dropped, rerun or replaced because of its outcome.
 4. **No retuning.** After the first HO result is seen, code and parameters that affect results are not changed.
-5. **Bug found after HO.** If a defect is found that would change results, the HO set is declared spent. The defect is documented and fixed, and the affected cells are rerun on the reserve seeds. Both sets of results stay in the repository and both are reported.
+5. **Bug found after HO.** If a defect is found that would change results, the HO set is declared spent. The defect is documented and fixed and the affected cells are rerun on the reserve seeds. Both sets of results stay in the repository and both are reported.
 6. **Exclusions.** No episode is excluded after the fact. A `sim_instability` episode counts as a failure. If more than 1% of episodes in any cell are instabilities, the cause is investigated using the reserve seeds before any claim is made.
 7. **Versions.** Results are tied to the pinned software versions. Bit-exact reproduction across other platforms is not claimed.
 
@@ -133,7 +133,7 @@ The datasheet torque and speed values for the chosen servos, with the source of 
 - The report states that all results are from simulation with assumed servo parameters and that no hardware validation exists.
 - Every number in the documents comes from a generated table (requirement R-05). A final audit compares each document against the results files.
 
-## 11. Sim-to-real gap table (filled by Day 12)
+## 11. Sim-to-real gap table
 
 For each assumption in section 8, `docs/SIM2REAL_GAP.md` records the nominal value used, how sensitive success rate was to it (from the randomisation curve and the A1 ablation) and the measurement that would replace it. Items not exercised by any experiment are marked as such.
 
@@ -141,7 +141,8 @@ For each assumption in section 8, `docs/SIM2REAL_GAP.md` records the nominal val
 
 | Date | Section | Change | Reason | Results seen before change? |
 |---|---|---|---|---|
-| 2026-10-19 | all | v0.1 drafted | Day 1 | no |
+| 2026-10-19 | all | v0.1 drafted | Original | no |
 | 2026-10-20 | all | Reviewed by the author and accepted as v1. Wording of the status line changed. No protocol values changed. | Freeze before any experiment | no |
 | 2026-10-26 | 2 (S2 corridor) | Obstacle corridor x range changed from [120, 240] mm to [100, 200] mm. | The pick and place areas moved from x = 180 mm to x = 150 mm (`docs/REQUIREMENTS.md` v0.3). With the old corridor the arm cannot lift the cube over an obstacle at its far end (highest tool-centre height 66 mm against the 125 mm needed). With the new corridor the farthest obstacle position is 205 mm from the base axis, where the design reaches 129.5 mm. A wider corridor of [90, 210] mm fails (116.9 mm). | no (no experiment run) |
 | 2026-10-26 | 8 (A-11) | Added assumption A-11, load-sharing efficiency of the two-servo shoulder, nominal 0.8, range 0.6 to 1.0 at k = 1. | The dual-shoulder topology was chosen in the design study, which assumes 0.8. The assumption was previously unlisted. The range is a judgement. | no (no experiment run) |
+| 2026-10-26 | 8 (A-11) | Range of A-11 changed from 0.6 to 1.0 to 0.6 to 0.95 and its basis stated (load-sharing model). The bench test now follows a trim of the two servos. Nominal 0.8 unchanged. | The range was a judgement with no stated basis. The model in `sharing.py` gives 0.6 to 0.98 with a central value of 0.93. 1.0 is excluded because two position-controlled servos with any rest offset cannot share perfectly. | no (no experiment run) |

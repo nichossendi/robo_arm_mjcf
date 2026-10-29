@@ -26,6 +26,7 @@ import numpy as np  # noqa: E402
 from robo_arm_mjcf.gripper import available_normal_force_n, required_normal_force_n, required_opening_mm  # noqa: E402
 from robo_arm_mjcf.kinematics import ik_planar, task_points  # noqa: E402
 from robo_arm_mjcf.servos import CATALOGUE  # noqa: E402
+from robo_arm_mjcf import cad_params, sharing  # noqa: E402
 from robo_arm_mjcf.statics import SAFETY_FACTOR, ArmDesign, MassAssumptions, joint_torques  # noqa: E402
 from robo_arm_mjcf.study import (HEIGHTS_MM, PHI_TOPDOWN, REACH_MARGIN, SPAN_LIMIT_DEG, YAW_SPAN_MARGIN_DEG,  # noqa: E402
                             breakeven_derate, candidate_designs, evaluate_design, max_tcp_height_mm,
@@ -68,7 +69,7 @@ def compute_claims():
             if name == "nominal":
                 nominal[topo] = r
         add(f"moving mass {topo}", f"{nominal[topo].moving_mass_g:.0f}")
-    add("break-even derate baseline x=150", f"{breakeven_derate(nominal['baseline']):.2f}")
+    add("break-even derate baseline x = 150", f"{breakeven_derate(nominal['baseline']):.2f}")
     add("elbow utilisation nominal", f"{nominal['dual_shoulder'].util_elbow:.2f}")
     add("yaw dynamic utilisation range",
         f"{min(r.yaw_util for r in nominal.values()):.2f} to {max(r.yaw_util for r in nominal.values()):.2f}")
@@ -101,6 +102,32 @@ def compute_claims():
     add("force available per finger", f"{available_normal_force_n():.2f}")
     add("force required per finger", f"{required_normal_force_n(mu = 0.3):.2f}")
     add("force margin", f"{available_normal_force_n() / required_normal_force_n(mu = 0.3):.1f}")
+
+    # The chosen CAD design, the stack-up and the A-11 (load sharing) table.
+    add("CAD z0", f"z0 = {cad_params.Z0:g} mm")
+    add("CAD L3", f"L3 = {cad_params.L3:g} mm")
+    add("minimum z0 (stack-up)", f"{cad_params.min_shoulder_height():.2f}")
+    for eta in (0.6, 0.8, 0.95):
+        for derate in (0.6, 0.4):
+            r = evaluate_design(cad_params.CHOSEN, xy150, HEIGHTS_MM, MassAssumptions(), 6.0, derate, eta)
+            add(f"util chosen CAD design eta = {eta:g} derate = {derate:g}", f"{r.util_shoulder:.3f}")
+    rng = sharing.efficiency_range()
+    add("sharing model minimum", f"{rng['min']:.1f}")
+    add("sharing model central", f"{rng['central']:.3f}")
+    add("sharing model maximum", f"{rng['max']:.3f}")
+    add("idle fight at the central values",
+        f"{sharing.idle_fight_fraction(sharing.OFFSET_NOMINAL_DEG, sharing.SAT_ERROR_NOMINAL_DEG):.3f}")
+    add("idle fight at the worst corner",
+        f"{sharing.idle_fight_fraction(sharing.OFFSET_RANGE_DEG[1], sharing.SAT_ERROR_RANGE_DEG[0]):.1f}")
+    tip = cad_params.turret_tipping()
+    add("tipping moment on the J1 bearing", f"{tip['tipping_moment_nm']:.3f} N.m")
+    add("thrust-only resisting moment", f"{tip['thrust_only_resisting_nm']:.3f} N.m")
+    add("thrust-only moment passed to the servo", f"{tip['thrust_only_to_servo_nm']:.3f} N.m")
+    add("radial load per bearing of the pair", f"{tip['pair_radial_load_n']:.0f} N per bearing")
+    add("bearing spacing", f"{cad_params.j1_stack()['bearing_spacing']:.0f} mm apart")
+    for row in sharing.efficiency_table():
+        for key in ("e_sat_5", "e_sat_10", "e_sat_15"):
+            add(f"sharing table d = {row['offset_deg']:g} {key}", f"{row[key]:.3g}")
 
     # Fixed assumptions quoted in the text.
     add("safety factor", f"{SAFETY_FACTOR:g}")
