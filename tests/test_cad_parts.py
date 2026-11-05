@@ -33,7 +33,7 @@ def test_bounding_boxes_follow_the_parameters(parts):
 
 def test_volumes_are_close_to_the_recorded_values(parts):
     # regression guard, the values are those of the first complete build on 26/10/2026
-    expected = {"base": 112017, "turret": 44936, "upper_arm": 31024, "forearm": 32389}
+    expected = {"base": 112017, "turret": 50696, "upper_arm": 31024, "forearm": 30193}
     for n, v in expected.items():
         assert C.volume_mm3(parts[n]) == pytest.approx(v, rel = 0.01), n
 

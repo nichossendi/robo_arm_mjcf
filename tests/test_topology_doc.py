@@ -17,7 +17,7 @@ def _table_rows():
     rows = []
     for line in DOC.splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) == 10 and cells[0] in ("upper arm", "forearm", "cheek"):
+        if len(cells) == 10 and cells[0] in ("upper arm", "forearm", "cheek", "finger"):
             rows.append(cells)
     return rows
 
@@ -25,7 +25,7 @@ def _table_rows():
 def test_table_1_matches_the_study_output():
     data = {(r["part"].replace("_", " "), r["design"]): r for r in csv.DictReader(open(CSV, encoding = "utf-8"))}
     rows = _table_rows()
-    assert len(rows) >= 9
+    assert len(rows) >= 14
     for part, design, mass, stiff, margin, freq, edge, holes, member, util in rows:
         key = (part, design.replace(" (adopted)", ""))
         r = data[key]
@@ -45,3 +45,5 @@ def test_adopted_rows_are_the_design_in_cad_params():
     assert float(data[("upper_arm", "adopted (cad_params)")]["fatigue_margin"]) >= 1.5          # P-06
     assert float(data[("forearm", "adopted (cad_params)")]["fatigue_margin"]) >= 1.5
     assert float(data[("cheek", "adopted (cad_params)")]["fatigue_margin"]) >= 1.5
+    assert float(data[("finger", "adopted (cad_params)")]["fatigue_margin"]) >= 1.5
+    assert float(data[("finger", "blade 6 thick")]["fatigue_margin"]) < 1.5         # why the blade is 8 mm

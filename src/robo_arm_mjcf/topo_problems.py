@@ -6,10 +6,10 @@ Geometry comes from `cad_params` (the same numbers as `cad_parts`), loads from t
 Each profile is rastered on a grid in its own frame:
 
 * upper arm and forearm: link frame, x along the link, z in the arm plane, extruded 10 mm in y.
-* cheek: base_link x-z plane at yaw 0, extruded 4 mm in y, each cheek carries one shoulder servo, so it takes half
+* cheek: base_link x-z plane at yaw 0, extruded 4 mm in y. Each cheek carries one shoulder servo, so it takes half
   of the arm load plus that servo's weight.
 
-Non-design regions (kept solid): the horn hubs, the servo blocks and frames around the servo openings and screw holes
+Non-design regions (kept solid): the horn hubs, the servo blocks and frames around the servo openings and screw holes,
 and the cheek root. Everything else inside the envelope of the part may be removed or added by the optimiser.
 """
 
@@ -245,7 +245,57 @@ def beam_variant(p: T.Problem, height: float, x0: float, x1: float) -> np.ndarra
     return (p.solid | beam) & ~p.void
 
 PROBLEMS = {"upper_arm": upper_arm, "forearm": forearm, "cheek": cheek}
-# The design, the baseline of the topology study: 4 mm pocket wall, sharp junctions.
-DAY3 = {"upper_arm": dict(block_wall = 4.0, pocket_relief = 0.0, junction_fillet = 0.0),
+# The default design, the baseline of the topology study: 4 mm pocket wall, sharp junctions.
+D3 = {"upper_arm": dict(block_wall = 4.0, pocket_relief = 0.0, junction_fillet = 0.0),
         "forearm": dict(junction_fillet = 0.0), "cheek": {}}
 BEAM_SPAN = {"upper_arm": (10.0, 100.0), "forearm": (10.0, P.L2 + 10.0)}
+
+# ----------------------------------------------------------------------------------------------------------------
+# CAD part 2: the finger blade
+# ----------------------------------------------------------------------------------------------------------------
+
+def finger(h: float = 0.5, thickness: float = None) -> Tuple[T.Problem, np.ndarray]:
+    """
+    Finger blade of finger A in its bending plane: grid x = u (along the tool axis), grid z = y (grip direction).
+
+    The blade hangs from the rack web at the guide block floor and carries the grip force on its pad face. Plate
+    thickness (w) = the pad width. The design region lies outside the object (y >= the closed pad face) and below
+    the guide block. Load: the fatigue grip force (usable servo torque at full gear efficiency) on the pad face, plus
+    half the payload weight at twice gravity along +u. it already is the peak of each grasp, so the dynamic factor
+    is 1. The rack and web above the guide floor are not modelled (the root is fixed there). The root is placed at
+    the guide block floor moved outward to a whole millimetre of blade length, so that the 0.5 and 0.25 mm grids
+    nest (a slightly longer lever, conservative).
+    """
+    from . import tool_params as TL
+    st, f = TL.tool_stack(), TL.finger_geometry()
+    t_now = TL.FINGER_T if thickness is None else thickness
+    y_in = f["blade_y0"]
+    u_root = st["pad_1"] - math.ceil(st["pad_1"] - st["guide_bot"] - 1e-9)
+    g = T.make_grid(u_root, st["pad_1"], y_in, y_in + 16.0, h)
+    x, z = g.xc, g.zc
+    current = (z <= y_in + t_now)
+    pad_face = (x >= st["pad_0"]) & (z <= y_in + 1.5)
+    root = (x <= u_root + 2.0) & (z <= f["blade_y1"])
+    solid = pad_face | root
+    void = np.zeros_like(solid)
+    design = ~solid
+    nx_, nz_ = g.node_xz
+    fixed_nodes = g.node(*np.nonzero((nx_ <= u_root + 1e-9) & (nz_ <= f["blade_y1"] + 1e-9)))
+    fixed = np.concatenate([2 * fixed_nodes, 2 * fixed_nodes + 1])
+    load_nodes = g.node(*np.nonzero((np.abs(nz_ - y_in) < 1e-9) & (nx_ >= st["pad_0"] - 1e-9)))
+    F = TL.finger_load_cases()["fatigue"]
+    fl = np.zeros((2 * g.n_nodes, 1))
+    T.add_force(fl[:, 0], load_nodes, 2 * 0.025 * 9.80665 / 2, F)          # (u, y): half the payload x 2 g, grip
+    zone = (x <= u_root + T.EXCLUDE_MM) | ((x >= st["pad_0"] - T.EXCLUDE_MM) & (z <= y_in + T.EXCLUDE_MM))
+    p = T.Problem("finger", g, 2 * TL.PAD_HALF_W, solid, void, design, fixed, fl, zone,
+                  [(load_nodes, 25.0)], dynamic_factor = 1.0)
+    p.case_names = ["grasp"]
+    return p, current | solid
+
+def finger_variant(p: T.Problem, thickness: float) -> np.ndarray:
+    """The finger blade at another thickness (a sizing alternative)."""
+    from . import tool_params as TL
+    return (p.grid.zc <= TL.finger_geometry()["blade_y0"] + thickness) | p.solid
+
+PROBLEMS["finger"] = finger
+D3["finger"] = {}

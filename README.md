@@ -2,7 +2,7 @@
 
 **A reproducible CAD-to-MuJoCo pipeline and seeded benchmark for a 3D-printable, hobby-servo pick-and-place arm.**
 
-> **Status:** The environment check, requirements, evaluation protocol, the kinematic and torque design study (`docs/DESIGN.md`) and a scripted reference model of CAD part 1 (`docs/CAD_SPEC.md`) exist. The Fusion 360 CAD master, pipeline and results do not exist yet. The servo outline in the CAD is provisional until the real servo is measured. This README describes the plan and is updated as each part is finished. Nothing here has been validated on hardware and all results will be simulation results.
+> **Status:** The environment check, requirements, evaluation protocol, the kinematic and torque design study (`docs/DESIGN.md`) and a scripted reference model of the whole arm, CAD parts 1 and 2 (`docs/CAD_SPEC.md`), exist. The Fusion 360 CAD master, pipeline and results do not exist yet. The servo outlines in the CAD are provisional until the real servos are measured. This README describes the plan and is updated as each part is finished. Nothing here has been validated on hardware and all results will be simulation results.
 
 ## What this project is
 
@@ -16,14 +16,14 @@ The aim is a result that someone else can reproduce and check, not a demo. The e
 2. **A CAD-to-simulation pipeline.** A script that turns Fusion 360 exports (meshes plus a parameter table) into a MuJoCo model, with tests that compare mass, centre of mass and kinematics against the CAD data.
 3. **A servo model.** Torque and speed limits, deadband, quantisation, backlash and latency, each switchable, so the cost of real hobby-servo behaviour can be measured.
 4. **Planning and perception.** Inverse kinematics, trajectories, a sampling-based collision-aware planner and an object pose estimate from rendered camera images.
-5. **A benchmark.** Seeded scenarios, success rate with 95% confidence intervals, prespecified ablations, a domain-randomisation sweep, and a failure taxonomy.
+5. **A benchmark.** Seeded scenarios, success rate with 95% confidence intervals, prespecified ablations, a domain-randomisation sweep and a failure taxonomy.
 6. **A sim-to-real gap table.** Each modelling assumption is listed with the hardware measurement that would replace it.
 
 ## Scope
 
 In scope: the arm, the pipeline, the simulation and the benchmark.
 
-Not in scope: a mobile base (a separate later project; only the mount interface is provided here), learning-based control, tactile sensing and hardware experiments. A decision on building the arm is made after the simulation phase and recorded in `docs/BUILD_DECISION.md`.
+Not in scope: a mobile base (a separate later project, only the mount interface is provided here), learning-based control, tactile sensing and hardware experiments. A decision on building the arm is made after the simulation phase and recorded in `docs/BUILD_DECISION.md`.
 
 ## Quick start
 
@@ -40,16 +40,17 @@ The last command checks that MuJoCo and NumPy import, that a dropped box comes t
 
 ### CAD reference model (optional)
 
-The reference model of CAD part 1 needs two more packages. It builds the four parts, runs the stack, footprint and interference checks, writes `reports/cad_build.md` and exports STEP and STL files to `cad/generated/`:
+The reference model needs two more packages. It builds the eight parts (base, turret, upper arm, forearm, wrist bracket, gripper body, finger, pinion), runs the stack, footprint, assembly-path and interference checks, writes `reports/cad_build.md` and exports STEP and STL files to `cad/generated/`:
 
 ```bash
 pip install -r requirements-cad.txt
 python scripts/build_cad.py
 python scripts/draw_sheets.py        # dimensioned drawing sheets in docs/figures/
-python scripts/topology_study.py     # plate stiffness, fatigue and lightweighting study (about 10 minutes)
+python scripts/render_assembly.py    # assembly renders in docs/figures/
+python scripts/topology_study.py     # plate stiffness, fatigue and lightweighting study (about 20 minutes)
 ```
 
-`python scripts/build_cad.py --compare FOLDER` compares STEP files exported from the Fusion 360 master with the reference model. The servo outline is provisional; see `docs/SERVO_SPECS.md`.
+`python scripts/build_cad.py --compare FOLDER` compares STEP files exported from the Fusion 360 master with the reference model. The servo outlines are provisional; see `docs/SERVO_SPECS.md`. Once the servos are measured, `--servo-csv cad/servo_measurements.csv` and `--micro-csv cad/micro_servo_measurements.csv` rebuild everything from the measured values.
 
 ## Repository layout
 
@@ -65,17 +66,18 @@ docs/REQUIREMENTS.md     Testable requirements and their verification status
 docs/PROTOCOL.md         Evaluation protocol (frozen by the git tag protocol-v1)
 docs/DESIGN.md           Arm design and torque analysis
 docs/SERVO_SPECS.md      Servo values, sources and open conflicts
-docs/CAD_SPEC.md         Dimensioned specification of CAD part 1 (base, turret, links)
-docs/FUSION_GUIDE.md     Step-by-step Fusion 360 build of CAD part 1 and the export check
-docs/TOPOLOGY_STUDY.md   Topology optimisation assessed for the printed parts, and the decision
-docs/figures/            Dimensioned drawing sheets and assembly renders of CAD part 1
+docs/CAD_SPEC.md         Dimensioned specification of CAD parts 1 and 2 (base, turret, links, wrist and gripper)
+docs/FUSION_GUIDE.md     Step-by-step Fusion 360 build of CAD parts 1 and 2 and the export check
+docs/TOPOLOGY_STUDY.md   Topology optimisation assessed for the printed parts and the decision
+docs/figures/            Dimensioned drawing sheets (1 to 5) and assembly renders of the arm and the tool
 scripts/                 Command-line entry points (environment check, design study, design check, document audit, CAD build and drawings)
 src/robo_arm_mjcf/       Library code (kinematics, statics, servos, gripper, design study, load sharing, CAD parameters and
-                         reference model, plane-stress finite elements and topology optimisation)
+                         reference model of part 1 (cad_params, cad_parts) and part 2 (tool_params, cad_tool),
+                         plane-stress finite elements and topology optimisation)
 tests/                   Unit and integration tests
 reports/                 Generated reports, never overwriting hand-written docs
 results/design/          Summary CSV of the design study (full sweeps are regenerated, not stored)
-cad/                     Servo measurement table, print notes, generated STEP and STL of the reference model (the Fusion 360 master is planned)
+cad/                     Servo measurement tables (MG996R and micro servos), print notes, generated STEP and STL of the reference model (the Fusion 360 master is planned)
 requirements-cad.txt     Optional dependencies for the CAD reference model and the topology study (cadquery, matplotlib, scipy)
 results/topology/        Summary CSV of the topology study
 results/                 Per-episode benchmark results (planned)
@@ -84,7 +86,7 @@ results/                 Per-episode benchmark results (planned)
 ## Method principles
 
 - **Fixed protocol before results.** Metrics, scenario families, seeds and ablations are in `docs/PROTOCOL.md`. Development seeds are used for all tuning. The held-out seeds are run once per configuration.
-- **Reproducible by command.** One documented command per reported result, pinned software versions and deterministic seeding.
+- **Reproducible by command.** One documented command per reported result, pinned software versions, and deterministic seeding.
 - **Assumptions are explicit.** Servo and friction parameters are unmeasured modelling assumptions, listed in an assumption register with ranges and the measurement that would replace each.
 - **Honest reporting.** Every configuration is reported with its confidence interval whatever the outcome. Hypotheses are kept apart from findings.
 
@@ -94,8 +96,8 @@ results/                 Per-episode benchmark results (planned)
 |---|---|---|
 | 1 | Environment, requirements, evaluation protocol | done |
 | 2 | Kinematic and torque design in Python | done (design decisions confirmed 26/10/2026) |
-| 3 | CAD part 1: base, shoulder, links | reference model and drawings done; Fusion 360 master and servo measurements pending |
-| 4 | CAD part 2: wrist, gripper, mount interface | not started |
+| 3 | CAD part 1: base, shoulder, links | reference model and drawings done, Fusion 360 master and servo measurements pending |
+| 4 | CAD part 2: wrist, gripper, mount interface | reference model, drawings and checks done, Fusion 360 master and micro servo measurements pending |
 | 5 | CAD-to-MuJoCo pipeline | not started |
 | 6 | Simulation model with servo behaviour | not started |
 | 7 | Inverse kinematics and trajectories | not started |

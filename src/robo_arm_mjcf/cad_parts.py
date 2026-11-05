@@ -1,11 +1,11 @@
 """
 Reference models of the CAD part 1 parts, built with CadQuery from `cad_params`.
 
-CadQuery is an optional dependency (`requirements-cad.txt`). The rest of the package does not import this file.
+CadQuery is an optional dependency (`requirements-cad.txt`); the rest of the package does not import this file.
 
 These models fix the design intent and let the dimensions be checked by script (bounding boxes, interference over
 the working range, mass estimate). They are not the project's CAD master: that is built in Fusion 360 from
-`docs/CAD_SPEC.md` and `docs/FUSION_GUIDE.md`,and checked against this model by `scripts/build_cad.py --compare`.
+`docs/CAD_SPEC.md` and `docs/FUSION_GUIDE.md` and checked against this model by `scripts/build_cad.py --compare`.
 
 Frames: see `cad_params`. The base and the turret are built directly in base_link at yaw 0. The links are built in
 their own link frames (origin on the proximal joint axis, +x towards the distal joint) and placed by `place_link`.
@@ -33,12 +33,13 @@ CENTRE_ACCESS = 8.0    # access hole for the horn centre screw and its driver th
 FLOOR_CENTRE_HOLE = 7.0  # the horn centre screw head seats on the horn through this hole in the spigot floor
 BOSS_D = 14.0          # output spline boss diameter (envelope only, provisional)
 
+
 # --------------------------------------------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------------------------------------------
 
 def box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> cq.Workplane:
-    return cq.Workplane("XY").box(x1 - x0, y1 - y0, z1 - z0, centered = False).translate((x0, y0, z0))
+    return cq.Workplane("XY").box(x1 - x0, y1 - y0, z1 - z0, centered=False).translate((x0, y0, z0))
 
 def cyl(centre: Tuple[float, float, float], axis: Tuple[float, float, float], r: float, h: float) -> cq.Workplane:
     """Cylinder of radius r and length h starting at `centre` and extending along `axis`."""
@@ -95,13 +96,13 @@ def circle_pts(r: float, n: int = 4, start_deg: float = 45.0) -> List[Tuple[floa
 # Envelopes of purchased parts
 # --------------------------------------------------------------------------------------------------------------
 
-def servo_envelope(plane: cq.Plane, with_horn: bool = False, s: P.ServoMech = SERVO) -> cq.Workplane:
-    """Outline of the MG996R in the servo frame (shaft +z, lid at z = 0, body towards -x), moved to `plane`."""
+def servo_envelope(plane: cq.Plane, with_horn: bool = False, s: P.ServoMech = SERVO, boss_d: float = BOSS_D) -> cq.Workplane:
+    """Outline of a servo in its servo frame (shaft +z, lid at z = 0, body towards -x), moved to `plane`."""
     xc = s.body_centre_x
     body = box(-s.far_end, s.shaft_from_end, -s.body_w / 2, s.body_w / 2, -s.case_h, 0.0)
     z_fl = -s.case_h + s.flange_bottom
     flange = box(xc - s.flange_len / 2, xc + s.flange_len / 2, -s.body_w / 2, s.body_w / 2, z_fl, z_fl + s.flange_t)
-    boss = cyl_z(0, 0, BOSS_D / 2, 0.0, s.boss_h)
+    boss = cyl_z(0, 0, boss_d / 2, 0.0, s.boss_h)
     env = union_all([body, flange, boss])
     if with_horn:
         env = env.union(cyl_z(0, 0, s.horn_d / 2, s.boss_h, s.boss_h + s.horn_stack))
@@ -233,11 +234,13 @@ def forearm_part() -> cq.Workplane:
     for (px, pz) in circle_pts(s.horn_screw_r):
         cut.append(cyl_y(px, pz, HORN_PILOT / 2, ey["hub_outer"] - 1, ey["hub_inner"] + 1))
     cut.append(cyl_y(0, 0, CENTRE_SCREW_HOLE / 2, ey["hub_outer"] - 1, ey["hub_inner"] + 1))
-    # Wrist interface placeholder: pivot bore and four M3 holes.
-    cut.append(cyl_y(P.L2, 0, 4.0, -h - 1, h + 1))
-    for dx in (-9.0, 9.0):
-        for dz in (-9.0, 9.0):
-            cut.append(cyl_y(P.L2 + dx, dz, 1.7, -h - 1, h + 1))
+    # Wrist pitch servo (J4, MG90S): pocket through the wrist block, flange on the +y face, M2 pilots.
+    from .tool_params import MICRO, MICRO_PILOT
+    m = MICRO
+    cut.append(box(P.L2 - m.far_end - CLEARANCE, P.L2 + m.shaft_from_end + CLEARANCE, -h - 1, h + 1,
+                   -m.body_w / 2 - CLEARANCE, m.body_w / 2 + CLEARANCE))
+    for (hx, _) in m.hole_positions():
+        cut.append(cyl_y(P.L2 + hx, 0.0, MICRO_PILOT / 2, -h - 1, h + 1))
     return cut_all(arm, cut)
 
 PARTS = {"base": base_part, "turret": turret_part, "upper_arm": upper_arm_part, "forearm": forearm_part}
@@ -260,8 +263,14 @@ def fixed_set() -> Dict[str, cq.Workplane]:
     return {"base": base_part(), "yaw_servo": yaw_servo,
             "bearing_lower": bearing_envelope(z0 = st["brg1_bottom"]), "bearing_upper": bearing_envelope(z0 = st["brg2_bottom"])}
 
-def yaw_set(yaw_deg: float, th2_deg: float, th3_deg: float) -> Dict[str, cq.Workplane]:
-    """Everything above the bearing, at a yaw angle and arm configuration."""
+def yaw_set(yaw_deg: float, th2_deg: float, th3_deg: float, tool: bool = False, roll_deg: float = 0.0,
+            gap: float = None, phi_deg: float = -90.0) -> Dict[str, cq.Workplane]:
+    """
+    Everything above the bearing, at a yaw angle and arm configuration.
+
+    With tool = True the wrist servo, wrist bracket, roll servo and gripper are added (CAD part 2), with the tool axis
+    at absolute angle phi_deg (-90 = pointing down), wrist roll roll_deg and pad gap `gap` (default fully open).
+    """
     sy = P.shoulder_y()
     z0 = P.Z0
     out: Dict[str, cq.Workplane] = {}
@@ -276,6 +285,13 @@ def yaw_set(yaw_deg: float, th2_deg: float, th3_deg: float) -> Dict[str, cq.Work
     pl_local = servo_plane((P.L1, P.HUB_T / 2 - SERVO.flange_top_below_lid, 0.0), (0, -1, 0))
     out["elbow_servo"] = place_link(servo_envelope(pl_local), (0, 0, z0), th2_deg, yaw_deg)
     out["forearm"] = place_link(forearm_part(), (elbow[0], elbow[1], elbow[2]), th2_deg + th3_deg, yaw_deg)
+    if tool:
+        from . import cad_tool
+        psi = th2_deg + th3_deg
+        wrist = (elbow[0] + P.L2 * math.cos(math.radians(psi)), 0.0, elbow[2] + P.L2 * math.sin(math.radians(psi)))
+        out["wrist_servo"] = place_link(cad_tool.wrist_servo_envelope(), elbow, psi, yaw_deg)
+        for name, wp in cad_tool.tool_set(roll_deg, gap).items():
+            out[name] = place_link(wp, wrist, phi_deg, yaw_deg)
     return out
 
 def volume_mm3(wp: cq.Workplane) -> float:
@@ -307,7 +323,6 @@ def printed_mass_g(wp: cq.Workplane, wall: float = P.PRINT_WALL_MM, infill: floa
     skin = min(v, float(wp.val().Area()) * wall)
     return (skin + infill * (v - skin)) / 1000.0 * P.PRINT_MATERIAL_DENSITY
 
-
 # --------------------------------------------------------------------------------------------------------------
 # Checks
 # --------------------------------------------------------------------------------------------------------------
@@ -316,10 +331,10 @@ def _bbox_overlap(a: cq.Workplane, b: cq.Workplane, tol: float = 1e-6) -> bool:
     ba, bb = bbox(a), bbox(b)
     return all(ba[2 * i] < bb[2 * i + 1] - tol and bb[2 * i] < ba[2 * i + 1] - tol for i in range(3))
 
-def interference(yaw_deg: float, th2_deg: float, th3_deg: float) -> List[Tuple[str, str, float]]:
+def interference(yaw_deg: float, th2_deg: float, th3_deg: float, **tool) -> List[Tuple[str, str, float]]:
     """Overlap volume (mm3) of every pair of bodies at one configuration. Contact without penetration gives ~0."""
     fixed = fixed_set()
-    moving = yaw_set(yaw_deg, th2_deg, th3_deg)
+    moving = yaw_set(yaw_deg, th2_deg, th3_deg, **tool)
     rows: List[Tuple[str, str, float]] = []
     for fn, fw in fixed.items():
         for mn, mw in moving.items():
@@ -336,10 +351,11 @@ def interference(yaw_deg: float, th2_deg: float, th3_deg: float) -> List[Tuple[s
             rows.append((names[i], names[j], common_volume(a, b) if _bbox_overlap(a, b) else 0.0))
     return rows
 
-def lowest_point(yaw_deg: float, th2_deg: float, th3_deg: float) -> Tuple[str, float]:
-    """Name and height of the lowest point of the moving links and servos (excluding the base)."""
-    moving = yaw_set(yaw_deg, th2_deg, th3_deg)
-    best = min(((n, bbox(w)[4]) for n, w in moving.items() if n in ("upper_arm", "forearm", "elbow_servo")), key = lambda t: t[1])
+def lowest_point(yaw_deg: float, th2_deg: float, th3_deg: float, **tool) -> Tuple[str, float]:
+    """Name and height of the lowest point of the moving links, servos and (with tool = True) the tool."""
+    moving = yaw_set(yaw_deg, th2_deg, th3_deg, **tool)
+    skip = ("turret", "shoulder_servo_L", "shoulder_servo_R")
+    best = min(((n, bbox(w)[4]) for n, w in moving.items() if n not in skip), key = lambda t: t[1])
     return best
 
 def print_footprint(wp: cq.Workplane, up: str = "Z", step_deg: float = 0.5) -> Dict[str, float]:

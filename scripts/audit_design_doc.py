@@ -129,6 +129,24 @@ def compute_claims():
         for key in ("e_sat_5", "e_sat_10", "e_sat_15"):
             add(f"sharing table d = {row['offset_deg']:g} {key}", f"{row[key]:.3g}")
 
+    # Wrist and gripper (tool_params, no CAD kernel needed).
+    from robo_arm_mjcf import tool_params as TL
+    st = TL.tool_stack()
+    g0, g1 = TL.opening_range()
+    add("Opening", f"{g0:g} mm closed to {g1:.1f} mm open")
+    add("Rack travel", f"each rack travels {TL.rack_travel():.1f} mm")
+    add("Grip force", f"{TL.grip_force_n():.2f} N per finger")
+    add("Grip margin", f"a margin of {TL.grip_force_n() / TL._required_grip():.1f}")
+    add("Fingertips", f"fingertips are {st['table'] - st['pad_1']:.1f} mm above the table")
+    add("Body to object", f"gripper body {st['object_top'] - st['guide_bot']:.1f} mm above the object top")
+    add("Spline clearance", f"{st['guide_top'] - st['g_spline']:.1f} mm clear of the spline")
+    add("Pinion hub", f"{TL.PINION_SPACER:g} mm hub")
+    add("z0 margin", f"{cad_params.shoulder_height_budget()['margin']:.2f} mm of margin")
+    base = evaluate_design(cad_params.CHOSEN, xy150, HEIGHTS_MM, MassAssumptions(), 6.0, 0.6)
+    plus = evaluate_design(cad_params.CHOSEN, xy150, HEIGHTS_MM,
+                           MassAssumptions(gripper_structure_g = MassAssumptions().gripper_structure_g + 1.0), 6.0, 0.6)
+    add("Utilisation per gram at the tool", f"about {plus.util_shoulder - base.util_shoulder:.4f}")
+
     # Fixed assumptions quoted in the text.
     add("safety factor", f"{SAFETY_FACTOR:g}")
     add("MG996R usable torque", f"{CATALOGUE['MG996R'].usable_torque_nm(6.0, 0.6):.3f}")

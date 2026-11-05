@@ -24,18 +24,19 @@ def test_j1_stack_levels():
 def test_shoulder_height_budget_for_the_chosen_z0():
     b = P.shoulder_height_budget()
     assert b["z0_min"] == pytest.approx(75.15)
-    assert b["margin"] == pytest.approx(4.85)
+    assert b["margin"] == pytest.approx(P.Z0 - 75.15)
     assert P.Z0 >= b["z0_min"]
 
 def test_earlier_z0_values_would_not_fit_the_stack():
     assert P.shoulder_height_budget(z0 = 60.0)["margin"] < 0      
     assert P.shoulder_height_budget(z0 = 75.0)["margin"] < 0
 
-def test_the_bearing_pair_only_fits_at_z0_80_because_the_yaw_servo_is_recessed(monkeypatch):
+def test_the_bearing_pair_fits_at_z0_80_only_because_the_yaw_servo_is_recessed(monkeypatch):
+    """The J1 stack alone allows z0 = 80. z0 = 90 is set by the tool."""
+    assert P.shoulder_height_budget(z0 = 80.0)["margin"] > 0
     monkeypatch.setattr(P, "YAW_SERVO_BOTTOM", P.BASE_T + 1.0)   # servo standing on the plate, as first drawn
-    assert P.shoulder_height_budget()["margin"] < 0
-    assert P.Z0 - P.HUB_D / 2 - P.j1_stack()["turret_top"] < P.HUB_TO_TURRET_MIN
-    assert any(not ok for _, ok, _ in P.stack_checks())
+    assert P.shoulder_height_budget(z0 = 80.0)["margin"] < 0
+    assert 80.0 - P.HUB_D / 2 - P.j1_stack()["turret_top"] < P.HUB_TO_TURRET_MIN
 
 def test_a_sat_on_thrust_bearing_would_pass_most_of_the_tipping_moment_to_the_servo():
     tip = P.turret_tipping()
@@ -44,8 +45,8 @@ def test_a_sat_on_thrust_bearing_would_pass_most_of_the_tipping_moment_to_the_se
     assert tip["pair_radial_load_n"] == pytest.approx(tip["tipping_moment_nm"] / 0.012)
 
 def test_chosen_design_keeps_the_day2_wrist_to_shoulder_offset():
-    assert P.Z0 - P.L3 == P.DAY2_EQUIVALENT.z0 - P.DAY2_EQUIVALENT.L3 == -40.0
-    assert (P.L1, P.L2) == (P.DAY2_EQUIVALENT.L1, P.DAY2_EQUIVALENT.L2)
+    assert P.Z0 - P.L3 == P.D2_EQUIVALENT.z0 - P.D2_EQUIVALENT.L3 == -40.0
+    assert (P.L1, P.L2) == (P.D2_EQUIVALENT.L1, P.D2_EQUIVALENT.L2)
 
 def test_servo_derived_values():
     s = P.SERVO
@@ -117,7 +118,7 @@ def test_measurements_override_provisional_values(tmp_path):
 
 def test_unknown_measurement_name_is_rejected(tmp_path):
     f = tmp_path / "m.csv"
-    f.write_text("parameter,provisional_mm,measured_mm,how_to_measure\nnot_a_field,1,2,x\n")
+    f.write_text("parameter, provisional_mm, measured_mm, how_to_measure\nnot_a_field, 1, 2, x\n")
     with pytest.raises(ValueError):
         P.ServoMech.from_measurements(f)
 

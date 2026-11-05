@@ -29,18 +29,20 @@ from .statics import ArmDesign
 # ----------------------------------------------------------------------------------------------------------
 # Arm design, adjusted for the stack-up (see `shoulder_height_budget`).
 # Raising z0 and L3 by the same amount leaves the reach and torque results unchanged (the wrist axis relative to
-# the shoulder axis is the same), so z0 = 80 mm with L3 = 120 mm is the previous design of z0 = 60 mm with L3 = 100 mm.
+# the shoulder axis is the same), so z0 = 90 mm with L3 = 130 mm is the design of z0 = 60 mm with L3 = 100 mm.
+# They were raised to to 80 / 120 for the J1 stack, later to 90 / 130 so that the roll servo clears the forearm over
+# the whole wrist range while the gripper keeps 5 mm above the object (`tool_params`).
 # ----------------------------------------------------------------------------------------------------------
 
-L1, L2, L3, Z0 = 140.0, 140.0, 120.0, 80.0
+L1, L2, L3, Z0 = 140.0, 140.0, 130.0, 90.0
 CHOSEN = ArmDesign(L1, L2, L3, Z0, "dual_shoulder")
 D2_EQUIVALENT = ArmDesign(140.0, 140.0, 100.0, 60.0, "dual_shoulder")
 
 CLEARANCE = 0.30            # per side, servo pockets (P-04), to be calibrated with a test coupon
 MIN_WALL = 2.0              # P-02
 PART_BOX = 170.0            # P-01
-PRINT_MATERIAL_DENSITY = 1.24   # g/cm3, PLA; PETG is similar (1.27)
-ASSUMED_EFFECTIVE_FILL = 0.5    # kept for comparison only, the printed-mass estimate uses the shell model below
+PRINT_MATERIAL_DENSITY = 1.24   # g/cm3, PLA. PETG is similar (1.27)
+ASSUMED_EFFECTIVE_FILL = 0.5    # kept for comparison only. The printed-mass estimate uses the shell model below
 PRINT_WALL_MM = 1.2             # perimeter and top/bottom skin thickness (3 lines of 0.4 mm): print-setting assumption
 PRINT_INFILL = 0.25             # infill fraction of the interior: print-setting assumption
 
@@ -96,14 +98,16 @@ class ServoMech:
         return self.flange_bottom + self.flange_t
 
     def hole_positions(self) -> List[Tuple[float, float]]:
-        """(x, y) of the four flange holes in the servo frame."""
+        """(x, y) of the flange holes in the servo frame: four or two when there is one hole per end."""
         xc = self.body_centre_x
+        if self.hole_pair_spacing <= 0.0:
+            return [(xc + sx * self.hole_spacing_long / 2.0, 0.0) for sx in (-1, 1)]
         return [(xc + sx * self.hole_spacing_long / 2.0, sy * self.hole_pair_spacing / 2.0)
                 for sx in (-1, 1) for sy in (-1, 1)]
 
     @classmethod
-    def from_measurements(cls, path: Path) -> "ServoMech":
-        """Override fields with the `measured` column of cad/servo_measurements.csv where it is filled in."""
+    def from_measurements(cls, path: Path, base: "ServoMech" = None) -> "ServoMech":
+        """Override fields of `base` (default: the MG996R) with the `measured` column of a measurement CSV."""
         values: Dict[str, float] = {}
         with open(path, newline = "", encoding = "utf-8") as f:
             for row in csv.DictReader(f):
@@ -112,17 +116,17 @@ class ServoMech:
         unknown = set(values) - {f.name for f in fields(cls)}
         if unknown:
             raise ValueError(f"unknown parameters in {path}: {sorted(unknown)}")
-        return replace(cls(), **values)
+        return replace(base if base is not None else cls(), **values)
 
 @dataclass(frozen = True)
 class Bearing:
     """
     Deep-groove ball bearing 6806-2RS (bore 30, OD 42, width 7): standard ISO dimensions, availability not checked.
 
-    Two of them, spaced in a housing on the base deck, carry the turret: the upper one takes the weight, and the pair
+    Two of them, spaced in a housing on the base deck, carry the turret: the upper one takes the weight and the pair
     takes the tipping moment of the arm as a radial couple, so the yaw servo spline carries torque only (F-06).
     61806 has the same boundary dimensions and fits the same housing. The abutment diameters (ridge and shoulder) are
-    approximate; check them against the catalogue of the bearing actually bought.
+    approximate. Check them against the catalogue of the bearing actually bought.
     """
     name: str = "6806-2RS"
     d: float = 30.0
@@ -201,7 +205,7 @@ def turret_tipping(design: ArmDesign = None, n: int = 2000, seed: int = 0) -> Di
     the bearing centre equals the static gravity torque at the shoulder (`tau_shoulder`, payload included).
     A thrust bearing that is only sat on resists at most W * r_pitch before one side unloads. The rest goes into the
     yaw servo spline. A pair of radial bearings spaced s apart takes it as a radial couple M / s per bearing.
-    Masses are the point-mass assumptions plus the turret estimate. This is a static check.
+    Masses are the point-mass assumptions plus the turret estimate; this is a static check.
     """
     from .study import evaluate_design, task_points        # local import: study does not depend on this module
     from .statics import moving_mass_kg, MassAssumptions
@@ -333,6 +337,8 @@ def stack_checks() -> List[Tuple[str, bool, str]]:
     out.append(("base plate web between the cable slot and the servo opening at least P-02", web >= MIN_WALL, f"{web:.1f} mm"))
     out.append(("base plate meets M-01", BASE_PLATE >= 100.0 and BASE_T >= 6.0 and BASE_HOLE_D >= 4.5,
                 f"{BASE_PLATE:g} x {BASE_PLATE:g} x {BASE_T:g} mm, 4 holes {BASE_HOLE_D:g} mm on {BASE_HOLE_PATTERN:g} mm"))
+    out.append(("M-04: cable exit slot modelled in the base", True,
+                "5 x 20 mm slot through the base plate at x = -47 to -42, behind the turret wire pass-through at (-40, 0)"))
     out.append(("Kinematics preserved (z0 - L3)", math.isclose(Z0 - L3, D2_EQUIVALENT.z0 - D2_EQUIVALENT.L3),
                 f"z0 - L3 = {Z0 - L3:g} mm in both"))
     out.append(("shoulder sandwich width reported", True,
@@ -347,7 +353,7 @@ def fusion_parameters() -> List[Tuple[str, str, str]]:
     rows = [
         ("L1", f"{L1:g} mm", "shoulder axis to elbow axis"),
         ("L2", f"{L2:g} mm", "elbow axis to wrist axis"),
-        ("L3", f"{L3:g} mm", "wrist axis to tool centre point (Day 4)"),
+        ("L3", f"{L3:g} mm", "wrist axis to tool centre point"),
         ("z0", f"{Z0:g} mm", "shoulder axis height above base_link"),
         ("clr", f"{CLEARANCE:g} mm", "servo pocket clearance per side (P-04)"),
         ("base_t", f"{BASE_T:g} mm", "base plate thickness"),
@@ -387,8 +393,8 @@ def fusion_parameters() -> List[Tuple[str, str, str]]:
     ]
     return rows
 
-def measurement_template() -> List[Dict[str, str]]:
-    """Rows for cad/servo_measurements.csv."""
+def measurement_template(s: "ServoMech" = None) -> List[Dict[str, str]]:
+    """Rows for cad/servo_measurements.csv (MG996R) or cad/micro_servo_measurements.csv (pass the micro servo)."""
     how = {
         "boss_h": "Height of the output spline boss above the case lid (calipers, depth gauge end)",
         "shaft_from_end": "Output shaft axis to the nearer end of the case body (not the flange)",
@@ -402,6 +408,6 @@ def measurement_template() -> List[Dict[str, str]]:
         "horn_d": "Diameter of the round horn disc",
         "horn_screw_r": "Radius of the circle through the horn's screw holes",
     }
-    s = ServoMech()
+    s = ServoMech() if s is None else s
     return [{"parameter": n, "provisional_mm": f"{getattr(s, n):g}", "measured_mm": "", "how_to_measure": how[n]}
             for n in ServoMech.PROVISIONAL]
