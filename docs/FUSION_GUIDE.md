@@ -1,6 +1,6 @@
 # FUSION_GUIDE
 
-Status: **draft for CAD parts 1 and 2** (base, turret, upper arm, forearm, wrist bracket, gripper body, fingers, pinion). Part 1 written 26/10/2026, part 2 added 29/10/2026. Read with `docs/CAD_SPEC.md`, which holds every dimension and the reasons for them. This guide gives the order of work and the checks. Both servo outlines are provisional: build each servo as a separate body from the measured values as soon as you have them and do not print before that.
+Status: **draft for CAD parts 1 and 2** (base, turret, upper arm, forearm, wrist bracket, gripper body, fingers, pinion). Part 1 written 26/10/2026, part 2 added 29/10/2026. Read with `docs/CAD_SPEC.md`, which holds every dimension and the reasons for them. This guide gives the order of work and the checks. Both servo outlines are provisional: build each servo as a separate body from the measured values as soon as you have them, and do not print before that.
 
 ## 0. Setup
 
@@ -49,7 +49,7 @@ Status: **draft for CAD parts 1 and 2** (base, turret, upper arm, forearm, wrist
 | `turret_bottom` | 59.0 mm | derived: turret plate underside |
 | `forearm_hub_y` | -16.4 mm | derived: forearm hub centre in y |
 
-CAD part 2 adds these (same rules; `micro_*` are the micro servo values):
+CAD part 2 adds these (same rules, `micro_*` are the micro servo values):
 
 | Parameter | Value | Meaning |
 |---|---|---|
@@ -73,7 +73,7 @@ CAD part 2 adds these (same rules; `micro_*` are the micro servo values):
 | `guide_bot` | 108.8 mm | derived: gripper body bottom along the tool axis |
 
 3. Make eight components in the root: `base`, `turret`, `upper_arm`, `forearm`, `wrist_bracket`, `gripper_body`, `finger` (inserted twice) and `pinion`, plus a component `purchased` holding the servo and bearing envelopes. Use **joints** only for the assembly (section 6), not to place parts.
-4. Origin: base and turret are modelled directly in base_link (origin on the J1 axis, in the underside of the base plate. +x forward, +y left, +z up). The links are modelled in their own link frames (origin on the proximal joint axis, +x along the link) and placed by joints. The part 2 parts are modelled in the tool frame (origin on the J4 axis, Fusion x = u along the tool axis towards the TCP, y = the J4 axis, z = w).
+4. Origin: base and turret are modelled directly in base_link (origin on the J1 axis, in the underside of the base plate; +x forward, +y left, +z up). The links are modelled in their own link frames (origin on the proximal joint axis, +x along the link) and placed by joints. The part 2 parts are modelled in the tool frame (origin on the J4 axis. Fusion x = u along the tool axis towards the TCP, y = the J4 axis, z = w).
 
 ## 1. Purchased envelopes first (component `purchased`)
 
@@ -115,8 +115,8 @@ CAD part 2 adds these (same rules; `micro_*` are the micro servo values):
 
 1. Hub dia 28, y from -21.4 to -11.4, on the elbow axis (origin). Four dia 2.2 pilot holes on radius 9, centre dia 3.4.
 2. Beam in the XY plane: 10 thick, z +-8. Path: starts at x = 10 at y = -16.4, runs to x = 25, jogs linearly to y = 0 at x = 65, continues to x = L2 + 10 = 150.
-3. Wrist block: x 116 to 156, z +-14, y +-5, R6. Wrist servo pocket through it, x 122.7 to 146.3 (L2 - 17.3 to L2 + 6.3), z +-6.4. Two M2 pilots dia 1.6 through at x = 120.75 and 148.25, z = 0. The servo goes in from +y, flange on the +y face, shaft on x = L2 pointing to -y.
-4. **Check**: bounding box x -14 to 156, y -21.4 to 5, z +-14, volume about 30,200 mm3.
+3. Wrist block: x 116 to 156, z +-14, y +-5, R6. Wrist servo pocket through it, x 122.7 to 146.3 (L2 - 17.3 to L2 + 6.3), z +-6.4; two M2 pilots dia 1.6 through at x = 120.75 and 148.25, z = 0. The servo goes in from +y, flange on the +y face, shaft on x = L2 pointing to -y.
+4. **Check**: bounding box x -14 to 156, y -21.4 to 5, z +-14; volume about 30,200 mm3.
 
 ## 5a. Wrist bracket (tool frame)
 
@@ -130,8 +130,8 @@ CAD part 2 adds these (same rules; `micro_*` are the micro servo values):
 1. Top plate: u 59.5 to 63.5, y -24.8 to 13.8, w +-9.4. Centre hole dia 6, two M2 pilots dia 1.6 at y = +-6.
 2. Servo bay end walls: y -24.8 to -21.8 and 10.8 to 13.8, w +-9.4, u 63.5 to 97.2. Leave both w sides of the bay open: the gripper servo slides in from +w.
 3. Ledge: u 83 to 86, y -21.8 to 10.8, w +-9.4. Cut the servo slot y -17.3 to 6.3 from w = -6.4 out through the +w edge. Two M2 pilots dia 1.6 at y = -19.25 and 8.25.
-4. Guide block: u 97.2 to 108.8 (`guide_bot`), y +-25, w +-21.3. Cut, all through both y ends: two rack channels u 99.7 to 106.3, w 8.2 to 18.8 and -18.8 to -8.2. Two floor slots u 106.3 to the bottom, w 10.7 to 16.3 and -16.3 to -10.7. Cut the open centre w +-5.7, y +-22.5 through the block and the pinion cavity dia 21 about the tool axis through the block.
-5. **Check**: bounding box u 59.5 to 108.8, y +-25, w +-21.3; volume about 16,500 mm3. Slide the micro servo envelope in along -w with Fusion's interference check on: it must pass under the guide block top (0.7 clear of the spline).
+4. Guide block: u 97.2 to 108.8 (`guide_bot`), y +-25, w +-21.3. Cut, all through both y ends: two rack channels u 99.7 to 106.3, w 8.2 to 18.8 and -18.8 to -8.2, two floor slots u 106.3 to the bottom, w 10.7 to 16.3 and -16.3 to -10.7. Cut the open centre w +-5.7, y +-22.5 through the block and the pinion cavity dia 21 about the tool axis through the block.
+5. **Check**: bounding box u 59.5 to 108.8, y +-25, w +-21.3, volume about 16,500 mm3. Slide the micro servo envelope in along -w with Fusion's interference check on: it must pass under the guide block top (0.7 clear of the spline).
 
 ## 5c. Finger (tool frame, finger A)
 
@@ -143,7 +143,7 @@ CAD part 2 adds these (same rules; `micro_*` are the micro servo values):
 
 1. Spur gear module 1, 17 teeth (`pinion_z`), face 6 (`pinion_face`), u 100 to 106, with the gear add-in. Hub dia 16, u 98.5 to 100 (`pinion_spacer` 1.5).
 2. Centre hole dia 2.6, two M2 pilots dia 1.6 at +-6 through hub and gear.
-3. **Check**: tip dia 19, pitch dia 1,; volume about 1,600 mm3 as a pitch cylinder (more with teeth).
+3. **Check**: tip dia 19, pitch dia 17, volume about 1,600 mm3 as a pitch cylinder (more with teeth).
 
 ## 6. Assembly and joints
 
@@ -166,9 +166,13 @@ Run Fusion's interference check at the poses listed in `reports/cad_build.md` (f
 2. Run `python scripts/build_cad.py --compare PATH_TO_FOLDER`. It compares the volume (within 15%) and the bounding box (within 2 mm per face) of each part with the reference model. It catches a wrong dimension or a wrong frame, not every detail. A part that fails is fixed in Fusion (or the reference is corrected, with the reason recorded in `docs/CAD_SPEC.md`).
 3. Export STL for printing only after the compare passes and the servo measurements are in.
 
+### 7a. Mass properties for the simulation (S-01)
+
+After the compare passes, assign the density that reproduces the reference masses (`cad/mass_properties_parts.csv` lists each part's mass. The reference prints use a 1.2 mm skin and 25% infill, so set Fusion's material density per part so that the body mass matches) and give the purchased envelopes their listed servo mass and 15 g for each bearing. Export one row per rigid body with the same columns as `cad/mass_properties.csv` (mass in g, centre of mass in mm, inertia about the centre in g.mm2), in the body frames of `docs/CAD_SPEC.md` section 2, to a file such as `fusion_mass.csv`. Run `python scripts/build_mjcf.py --fusion-csv fusion_mass.csv`: per-body mass within 5%, total within 2% and each centre within 2 mm or the Fusion model or the reference is corrected. When it passes, copy the Fusion table over `cad/mass_properties.csv`, export the STL meshes of each part in its body frame to `sim/meshes/` under the names in `cad/mass_properties_parts.csv` and run `python scripts/build_mjcf.py --no-export`.
+
 ## 8. Mistakes this guide is designed to prevent
 
-- Treating a thrust bearing as if it held the turret upright. It carries weight only. The tipping moment of the arm needs two radial bearings spaced apart, or it ends up in the yaw servo spline.
+- Treating a thrust bearing as if it held the turret upright. It carries weight only. The tipping moment of the arm needs two radial bearings spaced apart or it ends up in the yaw servo spline.
 - Building the stack from the nominal servo size and finding that the yaw servo case reaches under the bearings. The yaw servo lid must stay below the deck top (39.4). Check this first when a servo value changes.
 - Clamping a servo rigidly in two places. Each servo is screwed down last, after its horn is fixed to the part it drives, so that it centres itself.
 - Forgetting that the upper arm (176) and forearm (170) only fit a 170 part box when rotated 45 degrees. Export them in the link frame, not in the print orientation.

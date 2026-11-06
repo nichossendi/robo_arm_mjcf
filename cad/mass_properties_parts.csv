@@ -1,0 +1,19 @@
+body,part,kind,mass_g,volume_mm3,mesh
+base_link,base,printed,82.4226,112017.4,base_link__base.stl
+base_link,yaw_servo,servo MG996R,55.0000,31812.6,base_link__yaw_servo.stl
+base_link,bearing_lower,bearing,15.0000,4750.1,base_link__bearing_lower.stl
+base_link,bearing_upper,bearing,15.0000,4750.1,base_link__bearing_upper.stl
+turret,turret,printed,49.2112,50695.7,turret__turret.stl
+turret,shoulder_servo_L,servo MG996R,55.0000,31812.6,turret__shoulder_servo_L.stl
+turret,shoulder_servo_R,servo MG996R,55.0000,31812.6,turret__shoulder_servo_R.stl
+upper_arm,upper_arm,printed,23.7835,31023.8,upper_arm__upper_arm.stl
+upper_arm,elbow_servo,servo MG996R,55.0000,31812.6,upper_arm__elbow_servo.stl
+forearm,forearm,printed,21.9154,30193.3,forearm__forearm.stl
+forearm,wrist_servo,servo MG90S,13.4000,8248.7,forearm__wrist_servo.stl
+wrist,wrist_bracket,printed,6.5525,5823.0,wrist__wrist_bracket.stl
+wrist,roll_servo,servo SG90,10.5000,8248.7,wrist__roll_servo.stl
+gripper,gripper_body,printed,20.4474,16489.8,gripper__gripper_body.stl
+gripper,gripper_servo,servo MG90S,13.4000,8248.7,gripper__gripper_servo.stl
+gripper,pinion,printed,1.5740,1593.5,gripper__pinion.stl
+finger_a,finger_a,printed,6.0277,7045.2,finger_a__finger_a.stl
+finger_b,finger_b,printed,6.0277,7045.2,finger_b__finger_b.stl

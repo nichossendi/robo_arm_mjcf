@@ -1,0 +1,43 @@
+name,value,unit,note
+L1,140,mm,"kinematic length (docs/DESIGN.md, docs/CAD_SPEC.md section 1)"
+L2,140,mm,"kinematic length (docs/DESIGN.md, docs/CAD_SPEC.md section 1)"
+L3,130,mm,"kinematic length (docs/DESIGN.md, docs/CAD_SPEC.md section 1)"
+z0,90,mm,"kinematic length (docs/DESIGN.md, docs/CAD_SPEC.md section 1)"
+j1_used_min,-49.7636,deg,"task range, tool down"
+j1_used_max,49.7636,deg,"task range, tool down"
+j1_range_min,-55,deg,"usable window (travel 120 minus margin 10), centred on the used range"
+j1_range_max,55,deg,
+j2_used_min,45.7277,deg,"task range, tool down"
+j2_used_max,97.0181,deg,"task range, tool down"
+j2_range_min,16.3729,deg,"usable window (travel 120 minus margin 10), centred on the used range"
+j2_range_max,126.373,deg,
+j3_used_min,-123.393,deg,"task range, tool down"
+j3_used_max,-46.4163,deg,"task range, tool down"
+j3_range_min,-139.905,deg,"usable window (travel 120 minus margin 10), centred on the used range"
+j3_range_max,-29.9048,deg,
+j4_used_min,-93.3353,deg,"task range, tool down"
+j4_used_max,-52.7776,deg,"task range, tool down"
+j4_range_min,-128.056,deg,"usable window (travel 120 minus margin 10), centred on the used range"
+j4_range_max,-18.0564,deg,
+j5_used_min,-45,deg,"task range, tool down"
+j5_used_max,45,deg,"task range, tool down"
+j5_range_min,-55,deg,"usable window (travel 120 minus margin 10), centred on the used range"
+j5_range_max,55,deg,
+finger_travel,16.3188,mm,"each finger, closed to open"
+gap_closed,20,mm,
+gap_open,52.6377,mm,
+pad_u0,120,mm,pad start along the tool axis
+pad_u1,140,mm,pad end along the tool axis (finger tip)
+pad_y_inner,10,mm,pad face at the closed gap
+pad_y_outer,18,mm,
+pad_half_width,7,mm,
+pinion_pitch_r,8.5,mm,
+pad_friction,0.6,,A-07 nominal
+servo_sat_error,7.5,deg,position-loop saturation error (judgement)
+a11_efficiency,0.8,,A-11 nominal
+torque_j1,0.647239,N.m,"usable torque, 6 V, derate 0.6"
+torque_j2,1.03558,N.m,two servos x load-sharing efficiency
+torque_j3,0.647239,N.m,
+torque_j4,0.129448,N.m,
+torque_j5,0.129448,N.m,
+grip_force_max,9.13749,N,total rack force from the gripper servo (both racks together) at efficiency 0.6
