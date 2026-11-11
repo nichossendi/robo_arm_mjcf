@@ -1,8 +1,8 @@
 body,part,kind,mass_g,volume_mm3,mesh
 base_link,base,printed,82.4226,112017.4,base_link__base.stl
 base_link,yaw_servo,servo MG996R,55.0000,31812.6,base_link__yaw_servo.stl
-base_link,bearing_lower,bearing,15.0000,4750.1,base_link__bearing_lower.stl
-base_link,bearing_upper,bearing,15.0000,4750.1,base_link__bearing_upper.stl
+base_link,bearing_lower,bearing,26.5000,4750.1,base_link__bearing_lower.stl
+base_link,bearing_upper,bearing,26.5000,4750.1,base_link__bearing_upper.stl
 turret,turret,printed,49.2112,50695.7,turret__turret.stl
 turret,shoulder_servo_L,servo MG996R,55.0000,31812.6,turret__shoulder_servo_L.stl
 turret,shoulder_servo_R,servo MG996R,55.0000,31812.6,turret__shoulder_servo_R.stl

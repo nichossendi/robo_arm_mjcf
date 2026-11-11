@@ -1,6 +1,6 @@
 # FUSION_GUIDE
 
-Status: **draft for CAD parts 1 and 2** (base, turret, upper arm, forearm, wrist bracket, gripper body, fingers, pinion). Part 1 written 26/10/2026, part 2 added 29/10/2026. Read with `docs/CAD_SPEC.md`, which holds every dimension and the reasons for them. This guide gives the order of work and the checks. Both servo outlines are provisional: build each servo as a separate body from the measured values as soon as you have them, and do not print before that.
+Status: **draft for CAD parts 1 and 2** (base, turret, upper arm, forearm; wrist bracket, gripper body, fingers, pinion). Part 1 written 26/10/2026, part 2 added 29/10/2026. Read with `docs/CAD_SPEC.md`, which holds every dimension and the reasons for them. This guide gives the order of work and the checks. Both servo outlines are provisional: build each servo as a separate body from the measured values as soon as you have them and do not print before that.
 
 ## 0. Setup
 
@@ -73,7 +73,7 @@ CAD part 2 adds these (same rules, `micro_*` are the micro servo values):
 | `guide_bot` | 108.8 mm | derived: gripper body bottom along the tool axis |
 
 3. Make eight components in the root: `base`, `turret`, `upper_arm`, `forearm`, `wrist_bracket`, `gripper_body`, `finger` (inserted twice) and `pinion`, plus a component `purchased` holding the servo and bearing envelopes. Use **joints** only for the assembly (section 6), not to place parts.
-4. Origin: base and turret are modelled directly in base_link (origin on the J1 axis, in the underside of the base plate; +x forward, +y left, +z up). The links are modelled in their own link frames (origin on the proximal joint axis, +x along the link) and placed by joints. The part 2 parts are modelled in the tool frame (origin on the J4 axis. Fusion x = u along the tool axis towards the TCP, y = the J4 axis, z = w).
+4. Origin: base and turret are modelled directly in base_link (origin on the J1 axis, in the underside of the base plate, +x forward, +y left, +z up). The links are modelled in their own link frames (origin on the proximal joint axis, +x along the link) and placed by joints. The part 2 parts are modelled in the tool frame (origin on the J4 axis, Fusion x = u along the tool axis towards the TCP, y = the J4 axis, z = w).
 
 ## 1. Purchased envelopes first (component `purchased`)
 
@@ -98,7 +98,7 @@ CAD part 2 adds these (same rules, `micro_*` are the micro servo values):
 1. Plate: x -48 to 38, y +-36, R8 corners, z 59.0 to 63.0.
 2. Spigot: cylinder dia 30 from z = 39.4 up to the plate, bore dia 24. Shoulder dia 34 from 58.4 to 59.0 (it bears on the upper inner ring only).
 3. Spigot floor: a solid disc inside the bore from 46.4 to 50.4. Four horn-screw pilot holes dia 2.2 from below on radius 9 at 45, 135, 225 and 315 degrees, 3.5 deep, centre hole dia 7.
-4. Access hole dia 8 through the plate on the J1 axis, wire pass-through dia 12 at (-40, 0).
+4. Access hole dia 8 through the plate on the J1 axis; wire pass-through dia 12 at (-40, 0).
 5. Two cheeks, 4 thick, at y = 17.4 to 21.4 and -21.4 to -17.4, x -46 to 26, from the plate up to z = 112, R12 on the top outer corner.
 6. In each cheek: servo opening x -31.0 to 10.3, z 79.85 to 100.15 (centred on z0 = 90), four dia 4.4 holes at the servo hole positions about the axis ((-35.1, +-5.0), (14.4, +-5.0) in x and z), M4 hex nut pockets, 7.3 across flats, 1.8 deep, on the inner face, flats facing +-x.
 7. **Check**: volume about 50,700 mm3, bounding box x -48 to 38, y +-36, z 39.4 to 112.
@@ -115,8 +115,8 @@ CAD part 2 adds these (same rules, `micro_*` are the micro servo values):
 
 1. Hub dia 28, y from -21.4 to -11.4, on the elbow axis (origin). Four dia 2.2 pilot holes on radius 9, centre dia 3.4.
 2. Beam in the XY plane: 10 thick, z +-8. Path: starts at x = 10 at y = -16.4, runs to x = 25, jogs linearly to y = 0 at x = 65, continues to x = L2 + 10 = 150.
-3. Wrist block: x 116 to 156, z +-14, y +-5, R6. Wrist servo pocket through it, x 122.7 to 146.3 (L2 - 17.3 to L2 + 6.3), z +-6.4; two M2 pilots dia 1.6 through at x = 120.75 and 148.25, z = 0. The servo goes in from +y, flange on the +y face, shaft on x = L2 pointing to -y.
-4. **Check**: bounding box x -14 to 156, y -21.4 to 5, z +-14; volume about 30,200 mm3.
+3. Wrist block: x 116 to 156, z +-14, y +-5, R6. Wrist servo pocket through it, x 122.7 to 146.3 (L2 - 17.3 to L2 + 6.3), z +-6.4, two M2 pilots dia 1.6 through at x = 120.75 and 148.25, z = 0. The servo goes in from +y, flange on the +y face, shaft on x = L2 pointing to -y.
+4. **Check**: bounding box x -14 to 156, y -21.4 to 5, z +-14, volume about 30,200 mm3.
 
 ## 5a. Wrist bracket (tool frame)
 
@@ -142,7 +142,7 @@ CAD part 2 adds these (same rules, `micro_*` are the micro servo values):
 ## 5d. Pinion (tool frame)
 
 1. Spur gear module 1, 17 teeth (`pinion_z`), face 6 (`pinion_face`), u 100 to 106, with the gear add-in. Hub dia 16, u 98.5 to 100 (`pinion_spacer` 1.5).
-2. Centre hole dia 2.6, two M2 pilots dia 1.6 at +-6 through hub and gear.
+2. Centre hole dia 2.6; two M2 pilots dia 1.6 at +-6 through hub and gear.
 3. **Check**: tip dia 19, pitch dia 17, volume about 1,600 mm3 as a pitch cylinder (more with teeth).
 
 ## 6. Assembly and joints
@@ -168,7 +168,7 @@ Run Fusion's interference check at the poses listed in `reports/cad_build.md` (f
 
 ### 7a. Mass properties for the simulation (S-01)
 
-After the compare passes, assign the density that reproduces the reference masses (`cad/mass_properties_parts.csv` lists each part's mass. The reference prints use a 1.2 mm skin and 25% infill, so set Fusion's material density per part so that the body mass matches) and give the purchased envelopes their listed servo mass and 15 g for each bearing. Export one row per rigid body with the same columns as `cad/mass_properties.csv` (mass in g, centre of mass in mm, inertia about the centre in g.mm2), in the body frames of `docs/CAD_SPEC.md` section 2, to a file such as `fusion_mass.csv`. Run `python scripts/build_mjcf.py --fusion-csv fusion_mass.csv`: per-body mass within 5%, total within 2% and each centre within 2 mm or the Fusion model or the reference is corrected. When it passes, copy the Fusion table over `cad/mass_properties.csv`, export the STL meshes of each part in its body frame to `sim/meshes/` under the names in `cad/mass_properties_parts.csv` and run `python scripts/build_mjcf.py --no-export`.
+After the compare passes, assign the density that reproduces the reference masses (`cad/mass_properties_parts.csv` lists each part's mass. The reference prints use a 1.2 mm skin and 25% infill, so set Fusion's material density per part so that the body mass matches) and give the purchased envelopes their listed servo mass and 26.5 g for each bearing (6806-2RS, supplier listings give 25 to 30 g). Export one row per rigid body with the same columns as `cad/mass_properties.csv` (mass in g, centre of mass in mm, inertia about the centre in g.mm2), in the body frames of `docs/CAD_SPEC.md` section 2, to a file such as `fusion_mass.csv`. Run `python scripts/build_mjcf.py --fusion-csv fusion_mass.csv`: per-body mass within 5%, total within 2% and each centre within 2 mm or the Fusion model or the reference is corrected. When it passes, copy the Fusion table over `cad/mass_properties.csv`, export the STL meshes of each part in its body frame to `sim/meshes/` under the names in `cad/mass_properties_parts.csv` and run `python scripts/build_mjcf.py --no-export`.
 
 ## 8. Mistakes this guide is designed to prevent
 

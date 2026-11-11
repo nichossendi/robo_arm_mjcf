@@ -1,8 +1,8 @@
 # robo_arm_mjcf
 
-**A reproducible CAD-to-MuJoCo pipeline and seeded benchmark for a 3D-printable, hobby-servo pick-and-place arm.**
+**A reproducible CAD-to-MuJoCo pipeline and seeded benchmark for a 3D-printable, hobby servo pick-and-place arm.**
 
-> **Status:** The environment check, requirements, evaluation protocol, the kinematic and torque design study (`docs/DESIGN.md`) and a scripted reference model of the whole arm, CAD parts 1 and 2 (`docs/CAD_SPEC.md`) and the CAD-to-MuJoCo pipeline (`scripts/build_mjcf.py`, generating `sim/robo_arm.xml` from CAD tables and meshes) exist. The Fusion 360 CAD master and the results do not exist yet. The servo outlines in the CAD are provisional until the real servos are measured. The actuators in the MJCF are placeholders. This README describes the plan and is updated as each part is finished. Nothing here has been validated on hardware and all results will be simulation results.
+> **Status:** The environment check, requirements, evaluation protocol, the kinematic and torque design study (`docs/DESIGN.md`) and a scripted reference model of the whole arm, CAD parts 1 and 2 (`docs/CAD_SPEC.md`) and the CAD-to-MuJoCo pipeline (`scripts/build_mjcf.py`, generating `sim/robo_arm.xml` from CAD tables and meshes) exist. The Fusion 360 CAD master and the results do not exist yet. The servo outlines in the CAD are provisional until the real servos are measured. A servo model (command frame, latency, quantisation, deadband, backlash, torque-speed limit) wraps the MJCF's ideal position actuators (`docs/ACTUATORS.md`). This README describes the plan and is updated as each part is finished. Nothing here has been validated on hardware and all results will be simulation results.
 
 ## What this project is
 
@@ -14,7 +14,7 @@ The aim is a result that someone else can reproduce and check, not a demo. The e
 
 1. **A printable arm design.** Dimensions chosen from workspace and static-torque analysis before modelling, parts that fit a 170 mm print volume and a defined mounting interface so the same arm can later be fitted to a mobile base.
 2. **A CAD-to-simulation pipeline.** A script that turns Fusion 360 exports (meshes plus a parameter table) into a MuJoCo model, with tests that compare mass, centre of mass and kinematics against the CAD data.
-3. **A servo model.** Torque and speed limits, deadband, quantisation, backlash and latency, each switchable, so the cost of real hobby-servo behaviour can be measured.
+3. **A servo model.** Torque and speed limits, deadband, quantisation, backlash and latency, each switchable, so the cost of real hobby servo behaviour can be measured.
 4. **Planning and perception.** Inverse kinematics, trajectories, a sampling-based collision-aware planner and an object pose estimate from rendered camera images.
 5. **A benchmark.** Seeded scenarios, success rate with 95% confidence intervals, prespecified ablations, a domain-randomisation sweep and a failure taxonomy.
 6. **A sim-to-real gap table.** Each modelling assumption is listed with the hardware measurement that would replace it.
@@ -74,15 +74,17 @@ docs/REQUIREMENTS.md     Testable requirements and their verification status
 docs/PROTOCOL.md         Evaluation protocol (frozen by the git tag protocol-v1)
 docs/DESIGN.md           Arm design and torque analysis
 docs/SERVO_SPECS.md      Servo values, sources and open conflicts
-docs/CAD_SPEC.md         Dimensioned specification of CAD parts 1 and 2 (base, turret, links, wrist and gripper)
+docs/CAD_SPEC.md         Dimensioned specification of CAD parts 1 and 2 (base, turret, links; wrist and gripper)
 docs/FUSION_GUIDE.md     Step-by-step Fusion 360 build of CAD parts 1 and 2 and the export check
 docs/TOPOLOGY_STUDY.md   Topology optimisation assessed for the printed parts and the decision
+docs/ACTUATORS.md        Actuator recommendation and torque margins of the candidates
 docs/ARM_MASS_PROPERTIES.md  Generated mass, centre of mass and gravity torque of the arm (M-03)
 docs/figures/            Dimensioned drawing sheets (1 to 5) and assembly renders of the arm and the tool
 scripts/                 Command-line entry points (environment check, design study, design check, document audit, CAD build and drawings, MJCF build)
 src/robo_arm_mjcf/       Library code (kinematics, statics, servos, gripper, design study, load sharing, CAD parameters and
                          reference model of part 1 (cad_params, cad_parts) and part 2 (tool_params, cad_tool),
                          mass tables (cad_mass), parameter table (arm_parameters), MJCF generator (mjcf_build),
+                         servo behaviour (servo_model), actuator candidates (actuator_options),
                          plane-stress finite elements and topology optimisation)
 sim/                     Generated robo_arm.xml and one STL mesh per part in its body frame
 tests/                   Unit and integration tests
@@ -110,7 +112,7 @@ results/                 Per-episode benchmark results (planned)
 | 3 | CAD part 1: base, shoulder, links | reference model and drawings done, Fusion 360 master and servo measurements pending |
 | 4 | CAD part 2: wrist, gripper, mount interface | reference model, drawings and checks done, Fusion 360 master and micro servo measurements pending |
 | 5 | CAD-to-MuJoCo pipeline | done for the reference model (mass, centre, kinematics and stability tests), Fusion export comparison pending the Fusion master |
-| 6 | Simulation model with servo behaviour | not started |
+| 6 | Simulation model with servo behaviour | done (servo model, actuator recommendation; parameters unmeasured) |
 | 7 | Inverse kinematics and trajectories | not started |
 | 8 | Collision-aware planning | not started |
 | 9 | Perception | not started |

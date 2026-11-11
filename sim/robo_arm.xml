@@ -24,7 +24,7 @@
   </asset>
   <worldbody>
     <body name="base_link" pos="0 0 0">
-      <inertial pos="-0.0041003 0 0.0253543" mass="0.1674226" fullinertia="0.0001168701 0.0001290664 0.000137464 0 -3.727e-07 0"/>
+      <inertial pos="-0.003605 0 0.0281982" mass="0.1904226" fullinertia="0.0001328326 0.0001453689 0.000145463 0 -2.325e-06 0"/>
       <site name="base_origin" pos="0 0 0" size="0.002"/>
       <geom name="base_vis" type="mesh" mesh="base_link__base" rgba="0.75 0.75 0.78 1" contype="0" conaffinity="0" group="2" mass="0"/>
       <geom name="yaw_servo_vis" type="mesh" mesh="base_link__yaw_servo" rgba="0.2 0.2 0.2 1" contype="0" conaffinity="0" group="2" mass="0"/>
@@ -32,41 +32,41 @@
       <geom name="bearing_upper_vis" type="mesh" mesh="base_link__bearing_upper" rgba="0.2 0.2 0.2 1" contype="0" conaffinity="0" group="2" mass="0"/>
       <body name="turret" pos="0 0 0">
         <inertial pos="-0.0088245 0 0.0836165" mass="0.1592112" fullinertia="0.000172136 7.42958e-05 0.0001808339 -0 5.245e-06 -0"/>
-        <joint name="J1_yaw" type="hinge" axis="0 0 1" range="-55 55" limited="true" damping="0.02" armature="0.0005"/>
+        <joint name="J1_yaw" type="hinge" axis="0 0 1" range="-55 55" limited="true" damping="0.01112523" armature="0.0005"/>
         <geom name="turret_vis" type="mesh" mesh="turret__turret" rgba="0.35 0.55 0.75 1" contype="0" conaffinity="0" group="2" mass="0"/>
         <geom name="shoulder_servo_L_vis" type="mesh" mesh="turret__shoulder_servo_L" rgba="0.2 0.2 0.2 1" contype="0" conaffinity="0" group="2" mass="0"/>
         <geom name="shoulder_servo_R_vis" type="mesh" mesh="turret__shoulder_servo_R" rgba="0.2 0.2 0.2 1" contype="0" conaffinity="0" group="2" mass="0"/>
         <body name="upper_arm" pos="0 0 0.09">
           <inertial pos="0.1125186 0.0103728 0" mass="0.0787835" fullinertia="1.41605e-05 0.0001323516 0.0001398038 -1.39187e-05 -0 -0"/>
-          <joint name="J2_shoulder" type="hinge" axis="0 -1 0" range="16.3729 126.373" limited="true" damping="0.02" armature="0.0005"/>
+          <joint name="J2_shoulder" type="hinge" axis="0 -1 0" range="16.3729 126.373" limited="true" damping="0.0178003268" armature="0.0005"/>
           <geom name="upper_arm_vis" type="mesh" mesh="upper_arm__upper_arm" rgba="0.35 0.7 0.35 1" contype="0" conaffinity="0" group="2" mass="0"/>
           <geom name="elbow_servo_vis" type="mesh" mesh="upper_arm__elbow_servo" rgba="0.2 0.2 0.2 1" contype="0" conaffinity="0" group="2" mass="0"/>
           <body name="forearm" pos="0.14 0 0">
             <inertial pos="0.0950244 -0.0002779 -0" mass="0.0353154" fullinertia="5.2465e-06 9.43704e-05 9.74206e-05 -1.53072e-05 -0 -0"/>
-            <joint name="J3_elbow" type="hinge" axis="0 -1 0" range="-139.905 -29.9048" limited="true" damping="0.02" armature="0.0005"/>
+            <joint name="J3_elbow" type="hinge" axis="0 -1 0" range="-139.905 -29.9048" limited="true" damping="0.01112523" armature="0.0005"/>
             <geom name="forearm_vis" type="mesh" mesh="forearm__forearm" rgba="0.9 0.45 0.45 1" contype="0" conaffinity="0" group="2" mass="0"/>
             <geom name="wrist_servo_vis" type="mesh" mesh="forearm__wrist_servo" rgba="0.2 0.2 0.2 1" contype="0" conaffinity="0" group="2" mass="0"/>
             <body name="wrist" pos="0.14 0 0">
               <inertial pos="0.0341526 -0.0039365 -0.0036725" mass="0.0170525" fullinertia="1.7412e-06 4.7971e-06 4.5689e-06 -9.296e-07 3.478e-07 2.075e-07"/>
-              <joint name="J4_wrist_pitch" type="hinge" axis="0 -1 0" range="-128.056 -18.0564" limited="true" damping="0.02" armature="0.0005"/>
+              <joint name="J4_wrist_pitch" type="hinge" axis="0 -1 0" range="-128.056 -18.0564" limited="true" damping="0.00123613734" armature="0.0005"/>
               <geom name="wrist_bracket_vis" type="mesh" mesh="wrist__wrist_bracket" rgba="0.45 0.75 0.75 1" contype="0" conaffinity="0" group="2" mass="0"/>
               <geom name="roll_servo_vis" type="mesh" mesh="wrist__roll_servo" rgba="0.2 0.2 0.2 1" contype="0" conaffinity="0" group="2" mass="0"/>
               <body name="gripper" pos="0 0 0">
                 <inertial pos="0.086159 -0.0033451 -5.87e-05" mass="0.0354214" fullinertia="8.874e-06 1.08713e-05 1.38144e-05 -1.2188e-06 -3.5e-09 -4.5e-09"/>
-                <joint name="J5_wrist_roll" type="hinge" axis="1 0 0" range="-55 55" limited="true" damping="0.02" armature="0.0005"/>
+                <joint name="J5_wrist_roll" type="hinge" axis="1 0 0" range="-55 55" limited="true" damping="0.000988909876" armature="0.0005"/>
                 <geom name="gripper_body_vis" type="mesh" mesh="gripper__gripper_body" rgba="0.45 0.75 0.75 1" contype="0" conaffinity="0" group="2" mass="0"/>
                 <geom name="gripper_servo_vis" type="mesh" mesh="gripper__gripper_servo" rgba="0.2 0.2 0.2 1" contype="0" conaffinity="0" group="2" mass="0"/>
                 <geom name="pinion_vis" type="mesh" mesh="gripper__pinion" rgba="0.45 0.75 0.75 1" contype="0" conaffinity="0" group="2" mass="0"/>
                 <site name="tcp" pos="0.13 0 0" size="0.003"/>
                 <body name="finger_a" pos="0 0 0">
                   <inertial pos="0.1150594 0.0077916 0.0065751" mass="0.0060277" fullinertia="1.065e-06 1.1727e-06 1.5768e-06 -4.479e-07 3.761e-07 2.591e-07"/>
-                  <joint name="finger_a_slide" type="slide" axis="0 1 0" range="0 0.0163188" limited="true" damping="0.5" armature="0.0001"/>
+                  <joint name="finger_a_slide" type="slide" axis="0 1 0" range="0 0.0163188" limited="true" damping="5.1327413" armature="3.46020761"/>
                   <geom name="finger_a_vis" type="mesh" mesh="finger_a__finger_a" rgba="0.8 0.5 0.25 1" contype="0" conaffinity="0" group="2" mass="0"/>
                   <geom name="finger_a_pad" type="box" pos="0.13 0.014 0" size="0.01 0.004 0.007" friction="0.6 0.005 0.0001" contype="1" conaffinity="1" group="3" rgba="0.9 0.6 0.2 0.5" mass="0"/>
                 </body>
                 <body name="finger_b" pos="0 0 0">
                   <inertial pos="0.1150594 -0.0077916 -0.0065751" mass="0.0060277" fullinertia="1.065e-06 1.1727e-06 1.5768e-06 4.479e-07 -3.761e-07 2.591e-07"/>
-                  <joint name="finger_b_slide" type="slide" axis="0 -1 0" range="0 0.0163188" limited="true" damping="0.5" armature="0.0001"/>
+                  <joint name="finger_b_slide" type="slide" axis="0 -1 0" range="0 0.0163188" limited="true" damping="5.1327413" armature="3.46020761"/>
                   <geom name="finger_b_vis" type="mesh" mesh="finger_b__finger_b" rgba="0.8 0.5 0.25 1" contype="0" conaffinity="0" group="2" mass="0"/>
                   <geom name="finger_b_pad" type="box" pos="0.13 -0.014 0" size="0.01 0.004 0.007" friction="0.6 0.005 0.0001" contype="1" conaffinity="1" group="3" rgba="0.9 0.6 0.2 0.5" mass="0"/>
                 </body>

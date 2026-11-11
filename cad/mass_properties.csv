@@ -1,5 +1,5 @@
 body,mass_g,com_x_mm,com_y_mm,com_z_mm,ixx_gmm2,iyy_gmm2,izz_gmm2,ixy_gmm2,ixz_gmm2,iyz_gmm2,source
-base_link,167.4226,-4.1003,0.0000,25.3543,116870.1,129066.4,137464.0,0.0,-372.7,0.0,"CadQuery reference model (shell-model printed mass, listed servo mass)"
+base_link,190.4226,-3.6050,0.0000,28.1982,132832.6,145368.9,145463.0,0.0,-2325.0,0.0,"CadQuery reference model (shell-model printed mass, listed servo mass)"
 turret,159.2112,-8.8245,0.0000,83.6165,172136.0,74295.8,180833.9,-0.0,5245.0,-0.0,"CadQuery reference model (shell-model printed mass, listed servo mass)"
 upper_arm,78.7835,112.5186,10.3728,0.0000,14160.5,132351.6,139803.8,-13918.7,-0.0,-0.0,"CadQuery reference model (shell-model printed mass, listed servo mass)"
 forearm,35.3154,95.0244,-0.2779,-0.0000,5246.5,94370.4,97420.6,-15307.2,-0.0,-0.0,"CadQuery reference model (shell-model printed mass, listed servo mass)"

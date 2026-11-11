@@ -27,8 +27,9 @@ from . import cad_parts as C
 from . import tool_params as TL
 from .servos import CATALOGUE
 
-BEARING_MASS_G = 15.0     # 6806-2RS, assumption (catalogue value not checked). It sits on the fixed base, so it does not
-                          # enter any joint torque
+BEARING_MASS_G = 26.5     # 6806-2RS: supplier listings give 25 g (SKF 61806-2RS1 as sold by qualitybearingsonline.ca) and 30 g
+                          # (rounded to 0.01 kg, Fersa, Acorn). the search gives 26 to 27 g. It sits on the fixed base, so it
+                          # does not enter any joint torque
 
 # part -> purchased servo model (listed mass), everything else printed unless named bearing
 SERVO_OF = {"yaw_servo": "MG996R", "shoulder_servo_L": "MG996R", "shoulder_servo_R": "MG996R",
@@ -125,7 +126,7 @@ def write_tables(directory: Path, mesh_dir: Path, tolerance: float = 0.05) -> Tu
     mesh_dir.mkdir(parents = True, exist_ok = True)
     mp, pp = directory / "mass_properties.csv", directory / "mass_properties_parts.csv"
     for path, cols, rows in ((mp, MASS_COLUMNS, body_rows), (pp, PART_COLUMNS, part_rows)):
-        with open(path, "w", newline="", encoding = "utf-8") as f:
+        with open(path, "w", newline = "", encoding = "utf-8") as f:
             w = csv.DictWriter(f, fieldnames = cols)
             w.writeheader()
             w.writerows(rows)

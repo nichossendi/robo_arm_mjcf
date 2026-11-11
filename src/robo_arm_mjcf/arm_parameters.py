@@ -2,12 +2,11 @@
 The parameter table of the CAD-to-MuJoCo pipeline (`cad/arm_parameters.csv`).
 
 It plays the part of the Fusion 360 user-parameter export: link lengths, joint axes' heights, the pad and finger
-geometry, joint ranges, and the servo limits that the placeholder actuators use. `mjcf_build.py` reads only the CSV.
+geometry, joint ranges and the servo limits that the placeholder actuators use. `mjcf_build.py` reads only the CSV.
 
 Joint ranges. Each servo's usable window is its travel minus a 10 degree margin (the rule of requirement F-05), 110
 degrees for the assumed 120 degree travel, centred on the middle of the range the pick-and-place task uses (the horn is
-assumed to be mounted so that this is so. The real mounting offset is a build question). The used range is
-computed here over the task areas at both heights with the tool pointing down.
+assumed to be mounted so that this is so). The used range is computed here over the task areas at both heights with the tool pointing down.
 """
 
 from __future__ import annotations
@@ -32,6 +31,14 @@ PAD_FRICTION = 0.6           # A-07 nominal
 DERATE = 0.6                 # A-01 nominal
 VOLTS = 6.0
 GRIP_EFFICIENCY = 0.6        # rack-and-pinion efficiency (as in tool_params.grip_force_n)
+SPEED_FACTOR = 1.0           # A-02 nominal: fraction of the listed no-load speed
+QUANT_DEG = 0.5              # A-03 nominal: command quantisation
+DEADBAND_DEG = 0.5           # A-04 nominal
+BACKLASH_DEG = 0.5           # A-05 nominal
+LATENCY_MS = 20.0            # A-06 nominal (mean command-to-motion latency, frame wait included)
+FRAME_MS = 20.0              # S-04: servo command frame, 50 Hz
+ARMATURE = 0.0005            # A-13: inertia of the servo seen at its output shaft, kg.m2 (a judgement)
+FRICTION = 0.1               # A-14: viscous friction as a fraction of the usable torque at the no-load speed (judgement)
 COLUMNS = ["name", "value", "unit", "note"]
 
 def used_ranges(n: int = 3000, seed: int = 0) -> Dict[str, tuple]:
@@ -88,6 +95,16 @@ def parameter_rows() -> List[Dict[str, str]]:
     add("torque_j3", tau("MG996R"), "N.m")
     add("torque_j4", tau("MG90S"), "N.m")
     add("torque_j5", tau("SG90"), "N.m")
+    sp = lambda name: CATALOGUE[name].speed_deg_s(VOLTS) * SPEED_FACTOR
+    for j, name in (("j1", "MG996R"), ("j2", "MG996R"), ("j3", "MG996R"), ("j4", "MG90S"), ("j5", "SG90"), ("grip", "MG90S")):
+        add(f"speed_{j}", sp(name), "deg/s", f"no-load speed at 6 V times A-02 ({SPEED_FACTOR:g}), the servo output shaft, for the gripper the pinion")
+    add("servo_quant", QUANT_DEG, "deg", "A-03 command quantisation (servo shaft angle)")
+    add("servo_deadband", DEADBAND_DEG, "deg", "A-04 deadband (servo shaft angle)")
+    add("servo_backlash", BACKLASH_DEG, "deg", "A-05 backlash (servo shaft angle)")
+    add("servo_latency", LATENCY_MS, "ms", "A-06 mean command-to-motion latency, including half a frame of waiting")
+    add("servo_frame", FRAME_MS, "ms", "S-04 command frame: the command is read once per frame")
+    add("servo_armature", ARMATURE, "kg.m2", "A-13 inertia of a servo at its output shaft (the gripper racks share the pinion's)")
+    add("servo_friction", FRICTION, "", "A-14 viscous friction: fraction of the usable torque reached at the no-load speed")
     add("grip_force_max", GRIP_EFFICIENCY * tau("MG90S") / (TL.pinion_pitch_r() / 1000.0), "N",
         "total rack force from the gripper servo (both racks together) at efficiency 0.6")
     return rows

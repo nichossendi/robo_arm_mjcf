@@ -6,7 +6,7 @@ Every number in sections 4 and 5 is recomputed from the code by `python scripts/
 
 ## 1. Purpose
 
-Choose link lengths, shoulder height, tool length and actuation topology for a 5-DoF hobby servo arm before any CAD is drawn, so that the CAD starts from a design known to reach the task area and to stay within the servo torque and travel limits.
+Choose link lengths, shoulder height, tool length and actuation topology for a 5-DoF hobby-servo arm before any CAD is drawn, so that the CAD starts from a design known to reach the task area and to stay within the servo torque and travel limits.
 
 ## 2. Model
 
@@ -77,7 +77,7 @@ Pick and place areas are 80 x 80 mm squares at y = -90 mm and y = +90 mm. The x 
 9. **The supply voltage matters.** Utilisation at 4.8 V is 22% higher than at 6.0 V for the same design (listed torque 9 against 11 kg.cm). The 6.0 V figure assumes the improvised buck supply is set and holds under load. A shared supply feeding several servos is a build-phase risk, see `docs/SERVO_SPECS.md`.
 10. **The yaw servo carries the whole arm.** The yaw dynamic check is far from any limit (utilisation 0.13 to 0.14), but it covers only the torque needed to accelerate the arm about the vertical axis. The weight and tipping moment of the arm act on the servo's output shaft unless the CAD takes them elsewhere (see section 6, D).
 
-## 6. Decisions (26/10/2026)
+## 6. Decisions (confirmed, 26/10/2026)
 
 The analysis supported the choices below. The options are kept so the reasoning can be re-read. **Chosen: A, x = 150 mm. B, dual shoulder. C, applied. D, a CAD requirement (F-06).**
 
@@ -102,11 +102,11 @@ The analysis supported the choices below. The options are kept so the reasoning 
 - `docs/REQUIREMENTS.md` section 3: area centres at the chosen x, F-03 stated per topology, F-04 changed from 40 mm to at least 50 mm.
 - `docs/PROTOCOL.md` scenario S2: the obstacle corridor x in [120, 240] mm moved with the areas to [100, 200] mm. A corridor of [90, 210] mm was rejected: its far end (up to 215 mm from the base) is where the dual-shoulder design can lift the cube to only 117 mm, against the 125 mm needed. Also added to the protocol: assumption A-11 (load sharing of the two shoulder servos). No experiment had been run and both are in the amendment log.
 
-**D. A CAD requirement, independent of A to C.** The base turret needs a bearing (thrust and radial) between the fixed base and the rotating turret, so that the arm's weight and tipping moment do not load the yaw servo's output shaft. Hobby servo output shafts are not designed for side loads. The bearing choice is a later task.
+**D. A CAD requirement, independent of A to C.** The base turret needs a bearing (thrust and radial) between the fixed base and the rotating turret, so that the arm's weight and tipping moment do not load the yaw servo's output shaft. Hobby servo output shafts are not designed for side loads.
 
-**Chosen design:** x = 150 mm with the **dual shoulder** at L1 = L2 = 140 mm, L3 = 100 mm, z0 = 60 mm. (Updates, sections 8 and 10: the CAD now uses z0 = 90 mm and L3 = 130 mm, kinematically identical.) The reasons: it keeps the model an open kinematic tree, which is what the CAD-to-URDF pipeline is built for and it passes F-03 at the nominal and weak-servo assumptions. The yaw range is the thing to check first when the servos arrive: if the measured travel of the MG996R is below 110 degrees, move to x = 165 mm. The remote elbow is the better mechanism if a real build follows and the bench tests show the servos are weaker than listed. Choosing it would buy robustness at the cost of CAD and simulation complexity. This is a judgement, not a measured result and the weak-servo, low-supply case shows the dual shoulder has less room.
+**Chosen design:** x = 150 mm with the **dual shoulder** at L1 = L2 = 140 mm, L3 = 100 mm, z0 = 60 mm. (updates, sections 8 and 10: the CAD now uses z0 = 90 mm and L3 = 130 mm, kinematically identical.) The reasons: it keeps the model an open kinematic tree, which is what the CAD-to-URDF pipeline is built for and it passes F-03 at the nominal and weak-servo assumptions. The yaw range is the thing to check first when the servos arrive: if the measured travel of the MG996R is below 110 degrees, move to x = 165 mm. The remote elbow is the better mechanism if a real build follows and the bench tests show the servos are weaker than listed. Choosing it would buy robustness at the cost of CAD and simulation complexity during the 14-day window. This is a judgement, not a measured result and the weak-servo, low-supply case shows the dual shoulder has less room.
 
-**Print service.** The parts will be made by a third-party service that has not been chosen, so the design keeps the default assumptions (180 x 180 mm bed, a 170 mm part limit, PLA or PETG). A 140 mm link plus its end bosses is close to that limit (requirement P-01), so the longest part is the first thing to check in the CAD and the limit is re-checked when a service is chosen. If a part does not fit, it is split into two bolted pieces. Each print iteration costs a delivery round trip, so tolerances are set conservatively and a clearance test coupon goes in the first order.
+**Print service.** The parts will be made by a third-party service that has not been chosen, so the design keeps the default assumptions (180 x 180 mm bed, a 170 mm part limit, PLA or PETG). A 140 mm link plus its end bosses is close to that limit (requirement P-01), so the longest part is the first thing to check in the CAD, and the limit is re-checked when a service is chosen. If a part does not fit, it is split into two bolted pieces. Each print iteration costs a delivery round trip, so tolerances are set conservatively and a clearance test coupon goes in the first order.
 
 ## 7. Limitations
 
@@ -120,11 +120,11 @@ The analysis supported the choices below. The options are kept so the reasoning 
 
 ## 8. Changes to the design (26/10/2026)
 
-**Chosen dimensions after the CAD stack-up.** The design of section 6 was L1 = L2 = 140 mm, L3 = 100 mm and z0 = 60 mm. The stack of the yaw servo, the turret bearings, the turret and the shoulder servos needs z0 of at least 75.15 mm (`docs/CAD_SPEC.md` section 4), so the CAD uses **L3 = 120 mm and z0 = 80 mm**. The reach and torque calculations depend on the wrist axis relative to the shoulder axis, which is z0 - L3 = -40 mm in both, so the results of sections 5 and 6 are unchanged. A test (`tests/test_study.py`) evaluates both designs and finds identical reach, joint spans, torques, utilisations and moving mass. Only the absolute height of the elbow above the table is 20 mm greater, which adds margin. The consequence that does change: the tool centre sits 120 mm from the wrist axis, so the gripper design has 20 mm more length to use and the fingertip clearance above the table at the 15 mm grasp height is checked then. (Raised both by a further 10 mm, section 10.)
+**Chosen dimensions after the CAD stack-up.** The design of section 6 was L1 = L2 = 140 mm, L3 = 100 mm and z0 = 60 mm. The stack of the yaw servo, the turret bearings, the turret and the shoulder servos needs z0 of at least 75.15 mm (`docs/CAD_SPEC.md` section 4), so the CAD uses **L3 = 120 mm and z0 = 80 mm**. The reach and torque calculations depend on the wrist axis relative to the shoulder axis, which is z0 - L3 = -40 mm in both, so the results of sections 5 and 6 are unchanged. A test (`tests/test_study.py`) evaluates both designs and finds identical reach, joint spans, torques, utilisations and moving mass. Only the absolute height of the elbow above the table is 20 mm greater, which adds margin. The consequence that does change: the tool centre sits 120 mm from the wrist axis, so the gripper design has 20 mm more length to use and the fingertip clearance above the table at the 15 mm grasp height is checked then. (They were both raised by a further 10 mm, section 10.)
 
 **The turret needs two radial bearings, not a thrust bearing (F-06).** The shoulder axis passes through the J1 axis, so the tipping moment that the arm puts on the turret bearing equals the static gravity torque at the shoulder: 0.438 N.m at the worst pose (far edge of the areas, 15 mm grasp height, payload included). A thrust bearing that the turret only sits on can resist a tipping moment only while every ball stays loaded, at most the weight on it times its ball pitch radius. For a 51108 (pitch radius 25 mm) carrying 4.3 N that is 0.107 N.m, so 0.331 N.m, three quarters of the moment, would go through the horn into the yaw servo's output shaft, which F-06 exists to prevent. The CAD therefore carries the turret on a spigot running in two 6806-2RS deep-groove bearings 12 mm apart: the upper bearing takes the weight and the pair takes the moment as a radial couple of 36 N per bearing. To make room for the second bearing without raising z0, the yaw servo sits in a through-opening of the base plate, 0.5 mm above the mounting face. The horn is screwed to the spigot floor and the yaw servo screws are tightened last, so the servo centres itself on the bearing axis and carries torque only. The same reasoning applied to the other joints: the shoulder splines carry 1.4 N each and the elbow spline at most about 0.04 N.m, which a servo's own output bearing handles.
 
-**Mass cross-check.** A shell model of the printed parts (1.2 mm skin, 25% infill, both assumptions) gives 23.8 g for the upper arm and 22.9 g for the forearm and the solid volume gives upper bounds of 38.5 g and 40.2 g, against the 48.8 g per link assumed in section 3. The assumption is on the heavy side for these two links, which is the conservative direction for the torque check. The wrist, gripper and servos are not in those models and Fusion 360 masses replace the assumption later on.
+**Mass cross-check.** A shell model of the printed parts (1.2 mm skin, 25% infill, both assumptions) gives 23.8 g for the upper arm and 22.9 g for the forearm and the solid volume gives upper bounds of 38.5 g and 40.2 g, against the 48.8 g per link assumed in section 3. The assumption is on the heavy side for these two links, which is the conservative direction for the torque check. The wrist, gripper and servos are not in those models and Fusion 360 masses replace the assumption.
 
 **Found by drawing the section.** An early layout passed its interference check with the yaw servo case top at the level of the bearing ring, because the check did not test pairs of fixed bodies. The collision was visible in the dimensioned section (sheet 1). The deck was made thick enough that the servo lid sits 1.0 mm below the bearing seat and the interference check now includes the fixed pairs and 20 poses over both task areas, with positive-control tests that fail if an overlap is introduced.
 
@@ -147,7 +147,7 @@ The model range is 0.6 to 0.983 with a central value of 0.933 (offset 1.0 degree
 
 **The cost at rest.** With no load the two servos still push against each other with d / (2e) of their usable torque each: 0.067 at the central values and 0.4 at the worst corner. That draws current and heats both servos all the time the arm is powered and if the offset reached twice the saturation error both would sit at full torque against each other. The trim is therefore part of the design, not an option: with the arm unloaded, power both shoulder servos, command the same angle and adjust the pulse-width offset of one of them (the ESP32 drives each on its own channel) until the supply current of the pair is at its minimum. The bench test of A-11 in the protocol is done after this trim.
 
-Effect on the chosen design (shoulder utilisation, 6 V, x = 150 mm areas, L3 = 130 mm and z0 = 90 mm, the same values as at the default dimensions):
+Effect on the chosen design (shoulder utilisation, 6 V, x = 150 mm areas, L3 = 130 mm and z0 = 90 mm):
 
 | Load-sharing efficiency | Derate 0.6 (nominal) | Derate 0.4 (weak servos) |
 |---|---|---|
@@ -157,31 +157,31 @@ Effect on the chosen design (shoulder utilisation, 6 V, x = 150 mm areas, L3 = 1
 
 The design passes F-03 (utilisation at most 1) at nominal across the whole A-11 range. It fails in the corner where the servos are weak (derate 0.4) **and** share badly (0.6): utilisation 1.268. The combined worst case of section 5 (weak servos, 4.8 V, heavy structure) at the nominal 0.8 is 1.317 and also fails. The mitigation is the trim above and a bench measurement of A-11. The remote-elbow redesign remains the fallback if the bench result is poor.
 
-**Topology study.** The plate parts (upper arm, forearm, turret cheeks) were analysed for topology optimisation with a print-aware plane-stress model (`docs/TOPOLOGY_STUDY.md`). Topology optimisation was not adopted. The same analysis found the highest fatigue stress of the arm in the 4 mm wall under the elbow servo pocket, so that wall is now 6 mm with R4 fillets at the upper arm beam junctions (requirement P-06).
+**Topology study.** On request, the plate parts (upper arm, forearm, turret cheeks) were analysed for topology optimisation with a print-aware plane-stress model (`docs/TOPOLOGY_STUDY.md`). Topology optimisation was not adopted. The same analysis found the highest fatigue stress of the arm in the 4 mm wall under the elbow servo pocket, so that wall is now 6 mm with R4 fillets at the upper arm beam junctions (requirement P-06).
 
 ## 10. Wrist and gripper (29/10/2026)
 
 **Layout.** The wrist pitch servo (J4, MG90S) sits in a pocket through the forearm wrist block, flange on its +y face and the wrist bracket hangs on its horn, the same single-support layout as the elbow. The wrist roll servo (J5, SG90) stands on the bracket's roll plate with its shaft on the tool axis, so roll turns the gripper about the TCP. The gripper is a rack-and-pinion parallel gripper: one MG90S on the tool axis turns a 17-tooth module 1 pinion between two racks, each carrying a finger. The dimensions are in `docs/CAD_SPEC.md` sections 10 to 17 and the drawing is sheet 5.
 
-**z0 and L3 rose again, to z0 = 90 mm and L3 = 130 mm.** Swept over the wrist range at the task poses (th4 from -108.9 to -52.8 degrees), the roll servo case entered the forearm wrist block at the two extreme poses (188 and 354 mm3 of overlap). Moving the roll servo 10 mm further out along the tool axis clears it, with a closest approach of 6.1 mm and makes the tool 10 mm longer. Raising z0 by the same 10 mm keeps z0 - L3 = -40 mm, so as the reach and torque results are unchanged (tested). The yaw servo stack now has 14.85 mm of margin.
+**z0 and L3 rose again, to z0 = 90 mm and L3 = 130 mm.** Swept over the wrist range at the task poses (th4 from -108.9 to -52.8 degrees), the roll servo case entered the forearm wrist block at the two extreme poses (188 and 354 mm3 of overlap). Moving the roll servo 10 mm further out along the tool axis clears it, with a closest approach of 6.1 mm and makes the tool 10 mm longer. Raising z0 by the same 10 mm keeps z0 - L3 = -40 mm, so as on the reach and torque results are unchanged (tested). The yaw servo stack now has 14.85 mm of margin.
 
 **Gripper sizing.** With 110 degrees of usable pinion rotation (the assumed 120 degree travel minus 10) each rack travels 16.3 mm, so the pad gap runs from 20 mm closed to 52.6 mm open (F-04 asks for 50). At 6 V, derate 0.6 and a gear efficiency of 0.6 the grip force is 4.57 N per finger, against 0.79 N needed to hold O1, a margin of 5.8. The fingers are 8 mm thick: in the plane-stress model a 6 mm blade fails the fatigue rule (P-06) and 8 mm passes (`docs/TOPOLOGY_STUDY.md`). At the grasp the fingertips are 5.0 mm above the table and the gripper body 6.2 mm above the object top (F-07).
 
 **Assembly found a design error.** Writing the assembly sequence against the model showed that the first gripper body could not be assembled: the gripper servo flange seats on the J4 side of its ledge, which the integral top plate closed off and the 19 mm pinion could not pass the 11.4 mm open centre of the guide block. The servo bay is now closed by end walls at its two y ends and open on both w sides, so the servo slides in sideways, the ledge slot is open towards +w, the pinion cavity runs through the block and the pinion stands on a 1.5 mm hub, which lifts the guide block top wall 0.7 mm clear of the spline. Both assembly paths are now swept in the build script and in tests, with a positive control that removes the hub. The lesson: an interference check of the assembled arm says nothing about whether it can be put together.
 
-**Mass and torque (F-03).** The CAD gives 28.6 g of tool structure (wrist bracket, gripper body and pinion) and 12.1 g of fingers, against 15 g and 20 g assumed. Shoulder utilisation, safety factor 1.5 included:
+**Mass and torque (F-03).** The CAD gives 28.6 g of tool structure (wrist bracket, gripper body and pinion) and 12.1 g of fingers, against 15 g and 20 g assumed before. Shoulder utilisation, safety factor 1.5 included:
 
 | Masses | Nominal (derate 0.6, 6 V) | Weak (derate 0.4) | Weak, 4.8 V, structure +30% |
 |---|---|---|---|
-| Defualt assumptions | 0.634 | 0.951 | 1.317 |
-| Defualt links, CAD tool | 0.652 | 0.979 | 1.361 |
+| Default assumptions | 0.634 | 0.951 | 1.317 |
+| Default links, CAD tool | 0.652 | 0.979 | 1.361 |
 | CAD links and tool | 0.596 | 0.894 | 1.227 |
 
 *Table: shoulder utilisation with the CAD tool masses (`reports/cad_build.md`).*
 
 The tool is heavier than assumed, the printed links much lighter, so with CAD masses throughout the arm has more margin than before. The combined weak case still fails, as it did before. Each gram at the tool costs about 0.0033 of shoulder utilisation. The wrist pitch servo carries at most 1.5 N.mm at the top-down pose with the payload, a utilisation of 0.017. These are shell-model masses of the reference model. They are replaced with the Fusion 360 masses and inertias.
 
-**Topology optimisation of the part 2 parts** was assessed by the rule set and not adopted (`docs/TOPOLOGY_STUDY.md`).
+**Topology optimisation of the part 2 parts** was assessed by the rule set before and not adopted (`docs/TOPOLOGY_STUDY.md`).
 
 ## 11. CAD-to-MuJoCo pipeline (30/10/2026)
 
@@ -189,12 +189,26 @@ The tool is heavier than assumed, the printed links much lighter, so with CAD ma
 
 **Model.** The bodies are base_link, turret, upper_arm, forearm, wrist, gripper and two fingers. J2, J3 and J4 rotate about (0, -1, 0), so a positive angle raises the arm. The fingers slide along +y and -y and are coupled by an equality constraint. One gripper actuator drives the pair. Joint ranges are a 110 degree window (travel 120 minus a 10 degree margin) centred on the range the task uses with the tool pointing down. Only the finger pads collide, the meshes are visual. The actuators are placeholders: position actuators with the usable torque as the force limit and a 7.5 degree saturation error. They are replaced with a servo model.
 
-**Results.** The arm weighs 505.3 g in the reference model (base_link 167.4 g, turret 159.2 g, upper arm 78.8 g, forearm 35.3 g, wrist 17.1 g, gripper 35.4 g, fingers 6.0 g each), excluding fasteners, horns and wires. At the far edge with the 50 g payload MuJoCo gives shoulder utilisation 0.591, elbow 0.426 and wrist 0.007. The CadQuery table of `reports/cad_build.md` gives 0.596 for the shoulder, so the two independent calculations agree within 1%. The centre of mass at three poses agrees with a CAD-side calculation within 0.05 mm.
+**Results.** The arm weighs 528.3 g in the reference model (base_link 190.4 g, turret 159.2 g, upper arm 78.8 g, forearm 35.3 g, wrist 17.1 g, gripper 35.4 g, fingers 6.0 g each), excluding fasteners, horns and wires. At the far edge with the 50 g payload MuJoCo gives shoulder utilisation 0.591, elbow 0.426 and wrist 0.007. The CadQuery table of `reports/cad_build.md` gives 0.596 for the shoulder, so the two independent calculations agree within 1%. The centre of mass at three poses agrees with a CAD-side calculation within 0.05 mm.
 
 **A bug the tests found.** With `angle = "degree"` MuJoCo converts joint ranges only. Keyframe positions and actuator control values are taken as radians. The first model therefore held the arm at 85 rad and went unstable. They are now written in radians and a test checks it.
 
-**Limits.** The masses are shell-model masses, not Fusion masses, the bearings are 15 g each (assumed), the inertia of each part is its solid's at uniform density. The servos are not yet bench-tested and the micro servo outline is only partly sourced (`docs/SERVO_SPECS.md`).
+**Limits.** The masses are shell-model masses, not Fusion masses. The bearings are 26.5 g each (supplier listings 25 to 30 g, previous figures used 15 g). The inertia of each part is its solid's at uniform density. The servos are not yet bench-tested and the micro servo outline is only partly sourced (`docs/SERVO_SPECS.md`).
 
-## 12. Next
+## 12. Servo model and actuators (02/11/2026)
 
-A servo model in place of the placeholder position actuators (torque-speed limit, gear backlash, lag) and the assumption register for the servo parameters. The first Fusion export is compared with `--fusion-csv` once the master exists.
+**Bearings.** Supplier listings give 25 g for the 6806-2RS (SKF 61806-2RS1 as sold by qualitybearingsonline.ca) and 30 g where the mass is rounded to 0.01 kg (Fersa, Acorn). The search gave 26 to 27 g. The model uses 26.5 g, which raises the arm from 505.3 to 528.3 g. The bearings sit on the base, so no joint torque changes.
+
+**Actuators.** `docs/ACTUATORS.md` recommends keeping the MG996R at J1, J2 (two) and J3 and the MG90S at J4 and the gripper and changing J5 from the SG90 to an MG90S. The DS3218 and the STS3215 were compared and not adopted: both would change the CAD and the DS3218's outline could not be checked. The horns are confirmed (single-arm on the micro servos with a 6 mm screw circle, round disc on the MG996R with 9 mm).
+
+**Servo model.** `ServoBank` (`src/robo_arm_mjcf/servo_model.py`) wraps the compiled MJCF and adds a 20 ms command frame (S-04), 0.5 degree quantisation (A-03), latency (A-06: 20 ms mean, 10 ms pure delay after the half-frame wait), backlash (A-05), deadband (A-04) and a linear torque-speed line (A-12) to the position actuators of `robo_arm.xml`. Each can be switched off alone (S-03). The 20 to 30 degree step responses of the yaw, elbow, wrist pitch and roll take about 90 to 120 ms from 10 to 90% of the step and settle for 10 to 90% of the step, within 0.75 to 1.5 degrees of the target (deadband 0.5 plus half the play 0.25 plus the gravity sag of the placeholder stiffness). The joint speed never exceeds the no-load speed (`tests/test_servo_model.py`).
+
+**Backlash is reduced-order.** It is a play operator on the commanded angle. In a real servo the potentiometer is on the output shaft, so the loop closes around the play and the offset direction is set by the load, with the possibility of hunting. The model bounds the error by half the play and gives the lag after a reversal. It does not reproduce hunting. Whether that matters for the pick-and-place success rate is a sensitivity question, not a finding.
+
+**A flaw the tests found.** The two fingers were coupled by an equality constraint that, with their 6 g mass and a 0.0001 kg armature, had a stiffness of about 375 N/m. A fixed block 25 mm wide between the pads moved the gripper sideways by several millimetres instead of being clamped. The racks share one pinion, so the servo's output inertia (A-13) now enters as a linear armature of half the reflected inertia on each finger (3.46 kg each, pinion radius 8.5 mm) and the viscous friction follows the servo (A-14, 10% of the usable torque at the no-load speed). With that the clamp force on the block is the servo limit (total 9.14 N, within 15% in the test). The same friction rule replaced the old fixed joint damping of 0.02 N.m.s/rad, which for the wrist and roll servos exceeded their stall torque at full speed.
+
+**Limits.** A-13, A-14 and A-15 are judgements with wide ranges (`docs/PROTOCOL.md` section 8). Voltage sag, current limits, the motor's electrical lag and temperature are not modelled. The servo angle is not read back (no feedback, as in the real hobby servo), so the controller sees only the model's joint angles.
+
+## 13. Next
+
+Inverse kinematics and trajectories: joint-space and Cartesian trajectories through the servo model that respect the 20 ms frame, the speed limit and the joint windows and a measure of the tracking error against the deadband and play.

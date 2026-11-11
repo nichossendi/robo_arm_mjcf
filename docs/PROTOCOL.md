@@ -1,6 +1,6 @@
 # PROTOCOL
 
-Status: **v1, reviewed by the author on 20/10/2026, amended on 26/10/2026 before any experiment (section 12).** This document is the frozen evaluation protocol once the commit containing it is tagged `protocol-v1`. After the tag, changes are allowed only through the amendment log in section 12. Nothing in this protocol may be changed because of what a held-out result looked like.
+Status: **v1, reviewed by the author on 20/10/2026, amended on 26/10/2026 and 02/11/2026 before any experiment (section 12).** This document is the frozen evaluation protocol once the commit containing it is tagged `protocol-v1`. After the tag, changes are allowed only through the amendment log in section 12. Nothing in this protocol may be changed because of what a held-out result looked like.
 
 ## 1. Questions
 
@@ -46,7 +46,7 @@ All configurations are evaluated on the same 500 HO seeds, so comparisons are pa
 
 Randomisation draws each listed parameter uniformly from its range in section 8, scaled about the nominal value by k, once per episode, from a generator seeded by (seed, family, "dr"). Ranges are fixed in this document before any run.
 
-Total HO episodes: 15 configuration-family cells x 500 = 7,500 (C0, A1, A2: 2 families each; A3: 1; R1 to R4: 2 each).
+Total HO episodes: 15 configuration-family cells x 500 = 7,500 (C0, A1, A2: 2 families each, A3: 1, R1 to R4: 2 each).
 
 Compute budget: up to 8 wall-clock hours on the laptop with multiprocessing. If the budget is exceeded, all cells are reduced to the same smaller n through an amendment made before running. n is never reduced for one cell only.
 
@@ -111,7 +111,11 @@ None of these values has been measured on hardware. They are modelling assumptio
 | A-08 | Object mass | 20 g | 14 to 26 g | Kitchen scale |
 | A-09 | Camera extrinsic perturbation (position, orientation) | 0 mm, 0 degrees | 0 to 3 mm, 0 to 1 degree | Calibration residual against a printed target |
 | A-10 | Image noise (Gaussian, standard deviation of pixel intensity) | 2 of 255 | 0 to 6 of 255 | Camera sensor noise measurement |
-| A-11 | Load-sharing efficiency of the two MG996R servos driving the shoulder (1.0 = their torques add fully) | 0.8 | 0.6 to 0.95 | Bench test, after trimming the two servos against each other for minimum idle current: hold a known load on the joint with one servo and with both, compare the load at which the horn slips. Range from the model in `src/robo_arm_mjcf/sharing.py` (each servo a saturating proportional controller, rest-position offset 0.5 to 2.0 degrees, from the A-04 deadband range plus 0.5 degrees of trim residual, backlash excluded because gravity loads the shoulder in one direction, saturation error 2.5 to 15 degrees) gives 0.6 to 0.98, central value 0.93, the upper end is rounded down to 0.95 and the nominal is deliberately below the central value. The saturation error range is a judgement, not a datasheet value |
+| A-11 | Load-sharing efficiency of the two MG996R servos driving the shoulder (1.0 = their torques add fully) | 0.8 | 0.6 to 0.95 | Bench test, after trimming the two servos against each other for minimum idle current: hold a known load on the joint with one servo and with both, compare the load at which the horn slips. Range from the model in `src/robo_arm_mjcf/sharing.py` (each servo a saturating proportional controller, rest-position offset 0.5 to 2.0 degrees, from the A-04 deadband range plus 0.5 degrees of trim residual, backlash excluded because gravity loads the shoulder in one direction, saturation error 2.5 to 15 degrees) gives 0.6 to 0.98, central value 0.93. The upper end is rounded down to 0.95 and the nominal is deliberately below the central value. The saturation error range is a judgement, not a datasheet value |
+| A-12 | Torque-speed law of a servo: the torque it can deliver in the direction of motion falls linearly from the usable torque at standstill to zero at the no-load speed (braking torque is the full usable torque) | linear | linear to a 1.5-power fall (a flatter curve) | Hold a known load with a pulley, record the speed at which it rises for three loads, at the actual supply voltage |
+| A-13 | Inertia of one servo seen at its output shaft (gear train and rotor), including the pinion for the gripper | 0.0005 kg.m2 | 0.0002 to 0.005 kg.m2 | Step response of an unloaded horn with a known inertia bar: inertia = torque at the start of the step / initial angular acceleration |
+| A-14 | Viscous friction of a servo as a fraction of its usable torque reached at the no-load speed | 0.1 | 0.03 to 0.3 | Free coast-down of the unpowered horn with a known inertia bar or the speed under a light load |
+| A-15 | Position-loop saturation error: the angle error at which a servo reaches its usable torque (sets the simulated stiffness) | 7.5 degrees | 2.5 to 15 degrees | Hang a known mass on a lever, read the angle error against load, take the slope |
 
 The datasheet torque and speed values for the chosen servos, with the source of each number, are in `docs/SERVO_SPECS.md`. Their use in the design is in `docs/DESIGN.md`.
 
@@ -141,8 +145,9 @@ For each assumption in section 8, `docs/SIM2REAL_GAP.md` records the nominal val
 
 | Date | Section | Change | Reason | Results seen before change? |
 |---|---|---|---|---|
-| 2026-10-19 | all | v0.1 drafted | Original | no |
-| 2026-10-20 | all | Reviewed by the author and accepted as v1. Wording of the status line changed. No protocol values changed. | Freeze before any experiment | no |
-| 2026-10-26 | 2 (S2 corridor) | Obstacle corridor x range changed from [120, 240] mm to [100, 200] mm. | The pick and place areas moved from x = 180 mm to x = 150 mm (`docs/REQUIREMENTS.md` v0.3). With the old corridor the arm cannot lift the cube over an obstacle at its far end (highest tool-centre height 66 mm against the 125 mm needed). With the new corridor the farthest obstacle position is 205 mm from the base axis, where the design reaches 129.5 mm. A wider corridor of [90, 210] mm fails (116.9 mm). | no (no experiment run) |
-| 2026-10-26 | 8 (A-11) | Added assumption A-11, load-sharing efficiency of the two-servo shoulder, nominal 0.8, range 0.6 to 1.0 at k = 1. | The dual-shoulder topology was chosen in the design study, which assumes 0.8. The assumption was previously unlisted. The range is a judgement. | no (no experiment run) |
-| 2026-10-26 | 8 (A-11) | Range of A-11 changed from 0.6 to 1.0 to 0.6 to 0.95 and its basis stated (load-sharing model). The bench test now follows a trim of the two servos. Nominal 0.8 unchanged. | The range was a judgement with no stated basis. The model in `sharing.py` gives 0.6 to 0.98 with a central value of 0.93. 1.0 is excluded because two position-controlled servos with any rest offset cannot share perfectly. | no (no experiment run) |
+| 19/10/2026 | all | v0.1 drafted | Original | no |
+| 20/10/2026 | all | Reviewed and accepted as v1. Wording of the status line changed. No protocol values changed. | Freeze before any experiment | no |
+| 26/10/2026 | 2 (S2 corridor) | Obstacle corridor x range changed from [120, 240] mm to [100, 200] mm. | The pick and place areas moved from x = 180 mm to x = 150 mm (`docs/REQUIREMENTS.md` v0.3). With the old corridor the arm cannot lift the cube over an obstacle at its far end (highest tool-centre height 66 mm against the 125 mm needed). With the new corridor the farthest obstacle position is 205 mm from the base axis, where the design reaches 129.5 mm. A wider corridor of [90, 210] mm fails (116.9 mm). | no (no experiment run) |
+| 26/10/2026 | 8 (A-11) | Added assumption A-11, load-sharing efficiency of the two-servo shoulder, nominal 0.8, range 0.6 to 1.0 at k = 1. | The dual-shoulder topology was chosen in the design study, which assumes 0.8. The assumption was previously unlisted. The range is a judgement. | no (no experiment run) |
+| 26/10/2026 | 8 (A-11) | Range of A-11 changed from 0.6 to 1.0 to 0.6 to 0.95 and its basis stated (load-sharing model). The bench test now follows a trim of the two servos. Nominal 0.8 unchanged. | The range was a judgement with no stated basis. The model in `sharing.py` gives 0.6 to 0.98 with a central value of 0.93. 1.0 is excluded because two position-controlled servos with any rest offset cannot share perfectly. | no (no experiment run) |
+| 02/11/2026 | 8 (A-12 to A-15) | Added assumptions A-12 (linear torque-speed law), A-13 (servo output inertia), A-14 (viscous friction fraction) and A-15 (position-loop saturation error, previously only the judgement noted under A-11). | Servo model (`src/robo_arm_mjcf/servo_model.py`). The values were already used as placeholders (damping 0.02, armature 0.0005, 7.5 degrees) without being listed. | no (no experiment run) |

@@ -6,7 +6,7 @@ CAD-to-MuJoCo pipeline: export the CAD data, generate the MJCF, report the mass 
     python scripts/build_mjcf.py --fusion-csv FILE     # compare a Fusion 360 mass-property export with the reference (S-01)
 
 Stage 1 (needs CadQuery): `cad_mass.write_tables` writes cad/mass_properties.csv, cad/mass_properties_parts.csv and
-sim/meshes/*.stl from the reference model. `arm_parameters.write` writes cad/arm_parameters.csv.
+sim/meshes/*.stl from the reference model, `arm_parameters.write` writes cad/arm_parameters.csv.
 Stage 2 (no CadQuery): `mjcf_build.write_model` reads those files and writes sim/robo_arm.xml.
 Stage 3: docs/ARM_MASS_PROPERTIES.md (requirement M-03) from the compiled MuJoCo model.
 """
@@ -70,7 +70,7 @@ def report(model, data, par, out: Path):
         "CadQuery reference model, not from Fusion 360 and replace the 0.30 g/mm assumption only once the Fusion "
         "export is in. All positions are in the `base_link` frame (origin on the J1 axis in the underside of the base plate, "
         "+x forward, +z up), millimetres and grams. Printed parts are the shell model (1.2 mm skin, 25% infill) spread uniformly over "
-        "the solid. Servos are the listed masses spread uniformly over their outline. Bearings are 15 g each (assumption). "
+        "the solid, servos are the listed masses spread uniformly over their outline, bearings are 26.5 g each (supplier listings 25 to 30 g). "
         "Fasteners, horns, wires and the per-joint hardware allowance are not included, so the arm is somewhat heavier "
         "than listed here.")
     add("")

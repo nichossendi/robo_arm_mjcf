@@ -40,4 +40,17 @@ torque_j2,1.03558,N.m,two servos x load-sharing efficiency
 torque_j3,0.647239,N.m,
 torque_j4,0.129448,N.m,
 torque_j5,0.129448,N.m,
+speed_j1,333.333,deg/s,"no-load speed at 6 V times A-02 (1); the servo output shaft, for the gripper the pinion"
+speed_j2,333.333,deg/s,"no-load speed at 6 V times A-02 (1); the servo output shaft, for the gripper the pinion"
+speed_j3,333.333,deg/s,"no-load speed at 6 V times A-02 (1); the servo output shaft, for the gripper the pinion"
+speed_j4,600,deg/s,"no-load speed at 6 V times A-02 (1); the servo output shaft, for the gripper the pinion"
+speed_j5,750,deg/s,"no-load speed at 6 V times A-02 (1); the servo output shaft, for the gripper the pinion"
+speed_grip,600,deg/s,"no-load speed at 6 V times A-02 (1); the servo output shaft, for the gripper the pinion"
+servo_quant,0.5,deg,A-03 command quantisation (servo shaft angle)
+servo_deadband,0.5,deg,A-04 deadband (servo shaft angle)
+servo_backlash,0.5,deg,A-05 backlash (servo shaft angle)
+servo_latency,20,ms,"A-06 mean command-to-motion latency, including half a frame of waiting"
+servo_frame,20,ms,S-04 command frame: the command is read once per frame
+servo_armature,0.0005,kg.m2,A-13 inertia of a servo at its output shaft (the gripper racks share the pinion's)
+servo_friction,0.1,,A-14 viscous friction: fraction of the usable torque reached at the no-load speed
 grip_force_max,9.13749,N,total rack force from the gripper servo (both racks together) at efficiency 0.6

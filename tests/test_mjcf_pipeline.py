@@ -197,8 +197,23 @@ def test_the_cad_tables_are_what_the_reference_model_gives_now(tmp_path):
             assert float(r[k]) == pytest.approx(float(ref[r["body"]][k]), rel = 1e-6, abs = 1e-3), (r["body"], k)
 
 def test_actuator_ranges_and_keyframe_are_in_radians(sim):
-    """angle = "degree" converts joint ranges only. ctrl range and keyframe must already be radians."""
+    """angle = "degree" converts joint ranges only, ctrl range and keyframe must already be radians."""
     m, d = sim
     assert np.allclose(m.actuator_ctrlrange[:5], m.jnt_range[:5], atol = 1e-6)
     assert np.abs(m.key_qpos[0][:5]).max() < math.pi
     assert np.allclose(m.key_ctrl[0][:5], m.key_qpos[0][:5])
+
+def test_s02_forward_kinematics_of_100_random_configurations_within_half_a_millimetre(sim, par):
+    """Requirement S-02, against the analytic planar kinematics plus yaw."""
+    m, d = sim
+    rng = np.random.default_rng(2)
+    worst = 0.0
+    for _ in range(100):
+        yaw, t2, t3, t4 = rng.uniform(-50, 50), rng.uniform(16, 126), rng.uniform(-139, -30), rng.uniform(-128, -18)
+        d.qpos[:4] = np.radians([yaw, t2, t3, t4])
+        mujoco.mj_forward(m, d)
+        tcp = d.site_xpos[m.site("tcp").id] * 1e3
+        r, z = K.fk_planar(np.radians(t2), np.radians(t3), np.radians(t4), par["L1"], par["L2"], par["L3"], par["z0"])["tcp"]
+        ref = np.array([r * math.cos(math.radians(yaw)), r * math.sin(math.radians(yaw)), z])
+        worst = max(worst, float(np.linalg.norm(tcp - ref)))
+    assert worst < 0.5

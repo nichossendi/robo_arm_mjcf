@@ -14,7 +14,7 @@ of requirement M-02: origin on the J1 axis in the underside of the base plate, +
 be attached without editing the arm.
 
 At the zero configuration every body frame has the orientation of base_link. Joints J2, J3 and J4 turn about -y so that
-a positive angle raises the link (th2 is the elevation of the upper arm. The forearm elevation is th2 + th3 and the tool
+a positive angle raises the link (th2 is the elevation of the upper arm, the forearm elevation is th2 + th3 and the tool
 angle is th2 + th3 + th4, as in `kinematics.py`).
 
 The actuators are placeholders: position actuators with the servo's usable torque as force limit and a stiffness of
@@ -93,8 +93,11 @@ def build_xml(mass_csv: Path, parts_csv: Path, params_csv: Path) -> str:
         return out
 
     def joint_line(name, axis, rng, ind, extra = ""):
+        # viscous friction = A-14 x usable torque / no-load speed, armature = A-13
+        key = {"J1_yaw": "j1", "J2_shoulder": "j2", "J3_elbow": "j3", "J4_wrist_pitch": "j4", "J5_wrist_roll": "j5"}[name]
+        damp = par["servo_friction"] * par[f"torque_{key}"] / math.radians(par[f"speed_{key}"])
         return (f'{ind}<joint name = "{name}" type = "hinge" axis = "{axis[0]} {axis[1]} {axis[2]}" '
-                f'range = "{_f(rng[0])} {_f(rng[1])}" limited = "true" damping = "0.02" armature = "0.0005"{extra}/>')
+                f'range="{_f(rng[0])} {_f(rng[1])}" limited = "true" damping = "{_f(damp)}" armature = "{_f(par["servo_armature"])}"{extra}/>')
 
     L1, L2, L3, z0 = (par[k] * mm for k in ("L1", "L2", "L3", "z0"))
     travel = par["finger_travel"] * mm
@@ -104,6 +107,10 @@ def build_xml(mass_csv: Path, parts_csv: Path, params_csv: Path) -> str:
     pad_h_y = (par["pad_y_outer"] - par["pad_y_inner"]) / 2 * mm
     pad_h_w = par["pad_half_width"] * mm
     fr = par["pad_friction"]
+    # The two racks share one pinion: its inertia and friction, in linear units, are split between them.
+    rp = par["pinion_pitch_r"] * mm
+    grip_arm = 0.5 * par["servo_armature"] / rp ** 2
+    grip_damp = 0.5 * par["servo_friction"] * par["grip_force_max"] / (math.radians(par["speed_grip"]) * rp)
 
     X: List[str] = []
     a = X.append
@@ -152,7 +159,7 @@ def build_xml(mass_csv: Path, parts_csv: Path, params_csv: Path) -> str:
         a(f'                <body name="{fname}" pos="0 0 0">')
         a(f'                  {inertial(fname)}')
         a(f'                  <joint name="{fname}_slide" type="slide" axis="0 {sign} 0" range="0 {_f(travel)}" limited="true" '
-          f'damping="0.5" armature="0.0001"/>')
+          f'damping="{_f(grip_damp)}" armature="{_f(grip_arm)}"/>')
         a('\n'.join(geoms(fname, "                  ")))
         a(f'                  <geom name="{fname}_pad" type="box" pos="{_f(pad_c_u)} {_f(sign * pad_c_y)} 0" '
           f'size="{_f(pad_h_u)} {_f(pad_h_y)} {_f(pad_h_w)}" friction="{_f(fr)} 0.005 0.0001" contype="1" conaffinity="1" '
