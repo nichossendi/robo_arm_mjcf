@@ -23,7 +23,7 @@ The aim is a result that someone else can reproduce and check, not a demo. The e
 
 In scope: the arm, the pipeline, the simulation and the benchmark.
 
-Not in scope: a mobile base (a separate later project, only the mount interface is provided here), learning-based control, tactile sensing and hardware experiments. A decision on building the arm is made after the simulation phase and recorded in `docs/BUILD_DECISION.md`.
+Not in scope: a mobile base (a separate later project, only the mount interface is provided here), learning-based control, tactile sensing, and hardware experiments. A decision on building the arm is made after the simulation phase and recorded in `docs/BUILD_DECISION.md`.
 
 ## Quick start
 
@@ -44,6 +44,12 @@ The last command checks that MuJoCo and NumPy import, that a dropped box comes t
 python scripts/build_mjcf.py              # needs CadQuery: export tables and meshes, write sim/robo_arm.xml and docs/ARM_MASS_PROPERTIES.md
 python scripts/build_mjcf.py --no-export  # MuJoCo only: regenerate the model and report from cad/ and sim/
 python scripts/build_mjcf.py --fusion-csv FILE   # compare a Fusion mass-property export with the reference (S-01)
+```
+
+### Trajectories
+
+```bash
+python scripts/run_trajectories.py            # F-02 reachability and grasp-pose error through the servo model, writes docs/TRAJECTORIES.md
 ```
 
 ### CAD reference model (optional)
@@ -74,9 +80,10 @@ docs/REQUIREMENTS.md     Testable requirements and their verification status
 docs/PROTOCOL.md         Evaluation protocol (frozen by the git tag protocol-v1)
 docs/DESIGN.md           Arm design and torque analysis
 docs/SERVO_SPECS.md      Servo values, sources and open conflicts
-docs/CAD_SPEC.md         Dimensioned specification of CAD parts 1 and 2 (base, turret, links; wrist and gripper)
+docs/CAD_SPEC.md         Dimensioned specification of CAD parts 1 and 2 (base, turret, links, wrist and gripper)
 docs/FUSION_GUIDE.md     Step-by-step Fusion 360 build of CAD parts 1 and 2 and the export check
 docs/TOPOLOGY_STUDY.md   Topology optimisation assessed for the printed parts and the decision
+docs/TRAJECTORIES.md     Generated reachability and grasp-pose error of the pick-and-place plans through the servo model
 docs/ACTUATORS.md        Actuator recommendation and torque margins of the candidates
 docs/ARM_MASS_PROPERTIES.md  Generated mass, centre of mass and gravity torque of the arm (M-03)
 docs/figures/            Dimensioned drawing sheets (1 to 5) and assembly renders of the arm and the tool
@@ -85,6 +92,7 @@ src/robo_arm_mjcf/       Library code (kinematics, statics, servos, gripper, des
                          reference model of part 1 (cad_params, cad_parts) and part 2 (tool_params, cad_tool),
                          mass tables (cad_mass), parameter table (arm_parameters), MJCF generator (mjcf_build),
                          servo behaviour (servo_model), actuator candidates (actuator_options),
+                         whole-arm IK (ik), trajectories and their execution (trajectory),
                          plane-stress finite elements and topology optimisation)
 sim/                     Generated robo_arm.xml and one STL mesh per part in its body frame
 tests/                   Unit and integration tests
@@ -112,8 +120,8 @@ results/                 Per-episode benchmark results (planned)
 | 3 | CAD part 1: base, shoulder, links | reference model and drawings done, Fusion 360 master and servo measurements pending |
 | 4 | CAD part 2: wrist, gripper, mount interface | reference model, drawings and checks done, Fusion 360 master and micro servo measurements pending |
 | 5 | CAD-to-MuJoCo pipeline | done for the reference model (mass, centre, kinematics and stability tests), Fusion export comparison pending the Fusion master |
-| 6 | Simulation model with servo behaviour | done (servo model, actuator recommendation; parameters unmeasured) |
-| 7 | Inverse kinematics and trajectories | not started |
+| 6 | Simulation model with servo behaviour | done (servo model, actuator recommendation, parameters unmeasured) |
+| 7 | Inverse kinematics and trajectories | done (IK, plans through the servo model; grasp height error open until A-15 is measured) |
 | 8 | Collision-aware planning | not started |
 | 9 | Perception | not started |
 | 10 | Integrated pick-and-place | not started |
