@@ -220,7 +220,7 @@ def gravity_offsets(model: mujoco.MjModel, data: mujoco.MjData, q: np.ndarray, b
     `kp` is the stiffness the controller believes the servos have (default: the model's). On hardware it would come from
     a measurement of the sag under a known load (A-15); a wrong value leaves part of the sag.
     """
-    data.qpos[:] = 0.0
+    data.qpos[:] = model.qpos0
     data.qpos[bank.qadr] = q
     data.qvel[:] = 0.0
     mujoco.mj_forward(model, data)
@@ -229,12 +229,21 @@ def gravity_offsets(model: mujoco.MjModel, data: mujoco.MjData, q: np.ndarray, b
     return bias / kp
 
 def execute(model: mujoco.MjModel, par: Dict[str, float], plan: Plan, off: Iterable[str] = (),
-            gravity_ff: bool = False, bank: Optional[SM.ServoBank] = None, ff_kp: Optional[np.ndarray] = None) -> Log:
-    """Run `plan` from the model's home keyframe, one command per frame."""
+            gravity_ff: bool = False, bank: Optional[SM.ServoBank] = None, ff_kp: Optional[np.ndarray] = None,
+            start_keyframe: Optional[int] = 0, monitor = None) -> Log:
+    """
+    Run `plan` one command per frame, from a keyframe of the model (default 0, home) or, with start_keyframe = None,
+    from the plan's first row (scene models have no keyframes). `monitor(data)` is called after every physics step.
+    """
     data = mujoco.MjData(model)
-    mujoco.mj_resetDataKeyframe(model, data, 0)
-    mujoco.mj_forward(model, data)
     bank = bank or SM.ServoBank(model, par, off = off)
+    if start_keyframe is None:
+        data.qpos[:] = model.qpos0
+        data.qpos[bank.qadr] = plan.q[0]
+        data.qpos[model.jnt_qposadr[model.joint("finger_b_slide").id]] = plan.q[0][5]
+    else:
+        mujoco.mj_resetDataKeyframe(model, data, start_keyframe)
+    mujoco.mj_forward(model, data)
     bank.reset(data, target = plan.q[0])
     scratch = mujoco.MjData(model)
     site = model.site("tcp").id
@@ -246,12 +255,16 @@ def execute(model: mujoco.MjModel, par: Dict[str, float], plan: Plan, off: Itera
             cmd = plan.q[k].copy()
             if gravity_ff:
                 cmd[:5] += gravity_offsets(model, scratch, plan.q[k], bank, ff_kp)[:5]
-            bank.step(data, cmd, n = bank.frame_steps)
+            for _ in range(bank.frame_steps):
+                bank.apply(data, cmd)
+                mujoco.mj_step(model, data)
+                if monitor is not None:
+                    monitor(data)
             log.q[k] = data.qpos[bank.qadr]
             log.tcp[k] = data.site_xpos[site] * 1e3
             log.force[k] = data.actuator_force
             log.saturated[k] = np.abs(data.actuator_force) >= 0.999 * np.abs(model.actuator_forcerange[:, 1])
-            scratch.qpos[:] = 0.0
+            scratch.qpos[:] = model.qpos0
             scratch.qpos[bank.qadr] = plan.q[k]
             mujoco.mj_kinematics(model, scratch)
             log.tcp_plan[k] = scratch.site_xpos[site] * 1e3

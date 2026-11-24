@@ -18,8 +18,8 @@ a positive angle raises the link (th2 is the elevation of the upper arm, the for
 angle is th2 + th3 + th4, as in `kinematics.py`).
 
 The actuators are placeholders: position actuators with the servo's usable torque as force limit and a stiffness of
-usable torque per saturation error. They are replaced with the servo model (quantisation, deadband, backlash,
-latency). Only the finger pads collide.
+usable torque per saturation error. They are replaced with the servo model (quantisation, deadband, backlash,latency).
+Only the finger pads collide.
 """
 
 from __future__ import annotations
@@ -48,14 +48,15 @@ COLORS = {"base_link": "0.75 0.75 0.78 1", "turret": "0.35 0.55 0.75 1", "upper_
           "finger_a": "0.8 0.5 0.25 1", "finger_b": "0.8 0.5 0.25 1"}
 SERVO_RGBA = "0.2 0.2 0.2 1"
 HOME_TCP = (150.0, 0.0, 75.0)     # home pose: tool down above the middle between the pick and place areas
+READY_TCP = (150.0, 0.0, 150.0)   # ready pose: the tool 50 mm above the 100 mm obstacles of family S2, where an episode starts
 
 def read_table(path: Path) -> List[Dict[str, str]]:
     with open(path, newline = "", encoding = "utf-8") as f:
         return list(csv.DictReader(f))
 
-def home_angles(par: Dict[str, float]) -> Tuple[float, float, float, float]:
-    """(yaw, th2, th3, th4) in degrees of the home pose."""
-    r, y, z = HOME_TCP
+def home_angles(par: Dict[str, float], tcp: Tuple[float, float, float] = HOME_TCP) -> Tuple[float, float, float, float]:
+    """(yaw, th2, th3, th4) in degrees of the home pose (or of `tcp`, tool down)."""
+    r, y, z = tcp
     th2, th3, th4, ok = K.ik_planar(math.hypot(r, y), z, -math.pi / 2, par["L1"], par["L2"], par["L3"], par["z0"])
     if not bool(ok):
         raise ValueError("home pose unreachable")
@@ -97,7 +98,7 @@ def build_xml(mass_csv: Path, parts_csv: Path, params_csv: Path) -> str:
         key = {"J1_yaw": "j1", "J2_shoulder": "j2", "J3_elbow": "j3", "J4_wrist_pitch": "j4", "J5_wrist_roll": "j5"}[name]
         damp = par["servo_friction"] * par[f"torque_{key}"] / math.radians(par[f"speed_{key}"])
         return (f'{ind}<joint name = "{name}" type = "hinge" axis = "{axis[0]} {axis[1]} {axis[2]}" '
-                f'range="{_f(rng[0])} {_f(rng[1])}" limited = "true" damping = "{_f(damp)}" armature = "{_f(par["servo_armature"])}"{extra}/>')
+                f'range = "{_f(rng[0])} {_f(rng[1])}" limited = "true" damping = "{_f(damp)}" armature = "{_f(par["servo_armature"])}"{extra}/>')
 
     L1, L2, L3, z0 = (par[k] * mm for k in ("L1", "L2", "L3", "z0"))
     travel = par["finger_travel"] * mm
@@ -198,6 +199,8 @@ def build_xml(mass_csv: Path, parts_csv: Path, params_csv: Path) -> str:
     a('  <!-- keyframe qpos and actuator ctrl are radians even with angle="degree"; only joint ranges are converted -->')
     a('  <keyframe>')
     a(f'    <key name="home" qpos="{_r(yaw)} {_r(t2)} {_r(t3)} {_r(t4)} 0 0 0" ctrl="{_r(yaw)} {_r(t2)} {_r(t3)} {_r(t4)} 0 0"/>')
+    yaw, t2, t3, t4 = home_angles(par, READY_TCP)
+    a(f'    <key name="ready" qpos="{_r(yaw)} {_r(t2)} {_r(t3)} {_r(t4)} 0 0 0" ctrl="{_r(yaw)} {_r(t2)} {_r(t3)} {_r(t4)} 0 0"/>')
     a('  </keyframe>')
     a('</mujoco>')
     return "\n".join(X) + "\n"

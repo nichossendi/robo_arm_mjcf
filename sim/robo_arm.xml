@@ -96,5 +96,6 @@
   <!-- keyframe qpos and actuator ctrl are radians even with angle="degree"; only joint ranges are converted -->
   <keyframe>
     <key name="home" qpos="0 1.48386313 -1.6595608 -1.39509865 0 0 0" ctrl="0 1.48386313 -1.6595608 -1.39509865 0 0"/>
+    <key name="ready" qpos="0 1.42904637 -1.05307893 -1.94676377 0 0 0" ctrl="0 1.42904637 -1.05307893 -1.94676377 0 0"/>
   </keyframe>
 </mujoco>
