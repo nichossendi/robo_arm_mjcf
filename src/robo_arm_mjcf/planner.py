@@ -25,7 +25,7 @@ from . import scene as SC
 from . import trajectory as T
 from .scenario import FAMILY_ID, Scenario
 
-CLEARANCE_MM = 12.0          # obstacles, 8 mm left 1 of 150 S2 development episodes with a pad touching an obstacle (docs/PLANNING.md)
+CLEARANCE_MM = 12.0          # obstacles. 8 mm and more pass all 100 S2 development seeds from the stow start (docs/PLANNING.md Table 3), 12 mm is kept for margin
 TABLE_CLEARANCE_MM = 2.0
 CUBE_CLEARANCE_MM = 3.0
 STEP = math.radians(8.0)     # RRT extension step (max joint change)

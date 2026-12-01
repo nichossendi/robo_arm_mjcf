@@ -32,9 +32,17 @@ ARM, ENV = 2, 1
 BASE_GEOMS = {"base_vis", "yaw_servo_vis", "bearing_lower_vis", "bearing_upper_vis"}
 FINGER_MESHES = {"finger_a_vis", "finger_b_vis"}
 CUBE_MASS = 0.020
-OBSTACLE_DENSITY = 1000.0       # kg/m3, so about 71 g. The protocol gives no obstacle mass
+OBSTACLE_DENSITY = 1000.0       # kg/m3, so about 71 g. The protocol gives no obstacle mass (Assumption)
 TCP_U = 0.13                    # m, the tool point along the gripper axis
 CARRIED_TRIM = 0.003            # m, see build_scene
+CUBE_RGBA = [0.85, 0.12, 0.10, 1]       # the marked objects of the perception: a red cube, blue cylinders, a beige table
+OBSTACLE_RGBA = [0.10, 0.25, 0.85, 1]
+# Overhead camera on a fixed frame: 450 mm above (150, 0), looking down, image up = world +x (away from the base), image right = world -y.
+CAMERA_NAME = "overhead"
+CAMERA_POS_MM = (150.0, 0.0, 450.0)
+CAMERA_XYAXES = (0.0, -1.0, 0.0, 1.0, 0.0, 0.0)
+CAMERA_FOVY_DEG = 50.0
+CAMERA_SIZE = (640, 480)        # width, height in pixels
 
 def quat_z(angle: float):
     return [math.cos(angle / 2.0), 0.0, 0.0, math.sin(angle / 2.0)]
@@ -43,10 +51,14 @@ def build_scene(sc: Scenario, dynamic: bool, clearance_mm: float = 0.0, cube_cle
                 table_clearance_mm: float = 0.0, xml: Path = XML) -> mujoco.MjModel:
     spec = mujoco.MjSpec.from_file(str(xml))
     for key in list(spec.keys):
-        spec.delete(key)                       # a keyframe cannot cover the extra free bodies. The poses are set in code
+        spec.delete(key)                       # a keyframe cannot cover the extra free bodies, the poses are set in code
     for g in spec.geoms:
         if g.name.endswith("_pad") or (g.name.endswith("_vis") and g.name not in BASE_GEOMS | FINGER_MESHES):
             g.contype, g.conaffinity = ARM, 0
+    # Diffuse light for the camera: strong ambient so that the side faces keep their colour (no effect on the physics).
+    spec.visual.headlight.ambient = [0.45, 0.45, 0.45]
+    spec.visual.headlight.diffuse = [0.5, 0.5, 0.5]
+    spec.visual.headlight.specular = [0.0, 0.0, 0.0]
     clear = clearance_mm * 1e-3
     world = spec.worldbody
     table = world.add_body(name = "table_body", pos = [0.0, 0.0, -0.05])
@@ -63,8 +75,9 @@ def build_scene(sc: Scenario, dynamic: bool, clearance_mm: float = 0.0, cube_cle
             b.ipos, b.iquat = [0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]   # MjSpec leaves them at the body's world pose
         b.add_geom(name = f"obstacle_{k}", type = mujoco.mjtGeom.mjGEOM_CYLINDER, size = [OBSTACLE_R * 1e-3, OBSTACLE_H * 0.5e-3, 0],
                    density = OBSTACLE_DENSITY, contype = ENV, conaffinity = ENV | ARM, friction = [0.6, 0.005, 0.0001],
-                   margin = clear, rgba = [0.8, 0.3, 0.3, 1])
+                   margin = clear, rgba = OBSTACLE_RGBA)
     half = CUBE_SIDE * 0.5e-3
+    world.add_camera(name = CAMERA_NAME, pos = [v * 1e-3 for v in CAMERA_POS_MM], xyaxes = list(CAMERA_XYAXES), fovy = CAMERA_FOVY_DEG)
     cube = world.add_body(name = "cube", pos = [sc.pick_xy[0] * 1e-3, sc.pick_xy[1] * 1e-3, half], quat = quat_z(sc.yaw))
     if dynamic:
         cube.add_freejoint()
@@ -72,7 +85,7 @@ def build_scene(sc: Scenario, dynamic: bool, clearance_mm: float = 0.0, cube_cle
         cube.explicitinertial = 1
         cube.ipos, cube.iquat = [0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]
     cube.add_geom(name = "cube", type = mujoco.mjtGeom.mjGEOM_BOX, size = [half] * 3, mass = CUBE_MASS, contype = ENV,
-                  conaffinity = ENV | ARM, friction = [0.6, 0.005, 0.0001], margin = cube_clearance_mm * 1e-3, rgba = [0.3, 0.4, 0.9, 1])
+                  conaffinity = ENV | ARM, friction = [0.6, 0.005, 0.0001], margin = cube_clearance_mm * 1e-3, rgba = CUBE_RGBA)
     if not dynamic:
         gripper = next(b for b in spec.bodies if b.name == "gripper")
         # Compiled as an arm geom: a geom compiled with contype = conaffinity = 0 is left out of the collision tree and cannot be

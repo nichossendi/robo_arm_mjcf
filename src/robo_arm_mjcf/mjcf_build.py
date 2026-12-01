@@ -18,8 +18,8 @@ a positive angle raises the link (th2 is the elevation of the upper arm, the for
 angle is th2 + th3 + th4, as in `kinematics.py`).
 
 The actuators are placeholders: position actuators with the servo's usable torque as force limit and a stiffness of
-usable torque per saturation error. They are replaced with the servo model (quantisation, deadband, backlash,latency).
-Only the finger pads collide.
+usable torque per saturation error. They are replaced with the servo model (quantisation, deadband, backlash,
+latency). Only the finger pads collide.
 """
 
 from __future__ import annotations
@@ -48,7 +48,11 @@ COLORS = {"base_link": "0.75 0.75 0.78 1", "turret": "0.35 0.55 0.75 1", "upper_
           "finger_a": "0.8 0.5 0.25 1", "finger_b": "0.8 0.5 0.25 1"}
 SERVO_RGBA = "0.2 0.2 0.2 1"
 HOME_TCP = (150.0, 0.0, 75.0)     # home pose: tool down above the middle between the pick and place areas
-READY_TCP = (150.0, 0.0, 150.0)   # ready pose: the tool 50 mm above the 100 mm obstacles of family S2, where an episode starts
+READY_TCP = (150.0, 0.0, 150.0)   # ready pose: the tool 50 mm above the 100 mm obstacles of family S2 (start, now a spare keyframe)
+# Stow pose: the arm folded back over its base, where an episode starts and the overhead camera takes its image. Found by a
+# search over the joint windows for poses with no arm pixel in the camera's view of the work area (80 to 220 mm, +-160 mm, up to 110 mm
+# high) and no contact between parts other than the base and the turret, which overlap by design. Joint angles in degrees.
+STOW_DEG = (0.0, 112.3729, -107.905, -112.056, 0.0)
 
 def read_table(path: Path) -> List[Dict[str, str]]:
     with open(path, newline = "", encoding = "utf-8") as f:
@@ -201,6 +205,7 @@ def build_xml(mass_csv: Path, parts_csv: Path, params_csv: Path) -> str:
     a(f'    <key name="home" qpos="{_r(yaw)} {_r(t2)} {_r(t3)} {_r(t4)} 0 0 0" ctrl="{_r(yaw)} {_r(t2)} {_r(t3)} {_r(t4)} 0 0"/>')
     yaw, t2, t3, t4 = home_angles(par, READY_TCP)
     a(f'    <key name="ready" qpos="{_r(yaw)} {_r(t2)} {_r(t3)} {_r(t4)} 0 0 0" ctrl="{_r(yaw)} {_r(t2)} {_r(t3)} {_r(t4)} 0 0"/>')
+    a(f'    <key name="stow" qpos="{" ".join(_r(v) for v in STOW_DEG)} 0 0" ctrl="{" ".join(_r(v) for v in STOW_DEG)} 0"/>')
     a('  </keyframe>')
     a('</mujoco>')
     return "\n".join(X) + "\n"

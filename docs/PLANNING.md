@@ -19,9 +19,9 @@ the arm (a box on the gripper) afterwards. Each leg is executed rest to rest, so
 
 | Configuration | Scenarios | Planning failures | Successes | Lifted by the pads | Place error mean / max (mm) | Cycle time mean (s) | Tracking lag mean / max of the maxima (mm) | Planning time mean / max (ms) |
 |---|---|---|---|---|---|---|---|---|
-| S1, planner | 150 | 0 | 150 (100.0 %) | 100.0 % | 2.9 / 5.8 | 7.5 | 26.1 / 31.9 | 79 / 106 |
-| S2, planner | 150 | 0 | 150 (100.0 %) | 100.0 % | 3.4 / 6.0 | 7.9 | 37.2 / 71.7 | 111 / 149 |
-| S2, A3 straight transfer | 150 | 0 | 27 (18.0 %) | 98.7 % | 12.6 / 209.3 | 7.6 | 29.0 / 50.2 | 2 / 3 |
+| S1, planner | 150 | 0 | 150 (100.0 %) | 100.0 % | 2.9 / 5.8 | 7.5 | 26.1 / 31.9 | 80 / 141 |
+| S2, planner | 150 | 0 | 150 (100.0 %) | 100.0 % | 3.4 / 6.1 | 8.1 | 39.6 / 63.9 | 152 / 362 |
+| S2, A3 straight transfer | 150 | 0 | 3 (2.0 %) | 98.0 % | 13.1 / 198.9 | 7.6 | 29.0 / 49.7 | 2 / 7 |
 
 *Table 2. Failed criteria and collision categories (counts of episodes, an episode can fail several criteria). The criteria are
 (1) position within 15 mm, (2) upright within 10 degrees, (3) at rest, (4) on the table, (5) no arm collision, (6) no obstacle moved over 5 mm.*
@@ -30,7 +30,7 @@ the arm (a box on the gripper) afterwards. Each leg is executed rest to rest, so
 |---|---|---|---|---|---|---|---|---|---|---|
 | S1, planner | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | S2, planner | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| S2, A3 straight transfer | 33 | 39 | 4 | 3 | 123 | 121 | 0 | 116 | 104 | 0 |
+| S2, A3 straight transfer | 34 | 42 | 7 | 3 | 147 | 147 | 0 | 127 | 144 | 0 |
 
 **Share of S2 scenarios whose straight transfer is already collision-free:** 9.3 % (these need no search, the rest do).
 
@@ -41,26 +41,26 @@ millimetres during fast legs, so a plan checked with too small a clearance can t
 
 | Configuration | Scenarios | Planning failures | Successes | Lifted by the pads | Place error mean / max (mm) | Cycle time mean (s) | Tracking lag mean / max of the maxima (mm) | Planning time mean / max (ms) |
 |---|---|---|---|---|---|---|---|---|
-| S2, clearance 0 mm | 100 | 0 | 63 (63.0 %) | 99.0 % | 7.3 / 183.0 | 7.7 | 33.4 / 52.1 | 95 / 132 |
-| S2, clearance 4 mm | 100 | 0 | 90 (90.0 %) | 100.0 % | 3.7 / 25.5 | 7.8 | 35.2 / 61.0 | 103 / 149 |
-| S2, clearance 8 mm | 100 | 0 | 99 (99.0 %) | 100.0 % | 3.6 / 21.7 | 7.8 | 36.4 / 64.7 | 107 / 139 |
-| S2, clearance 12 mm | 100 | 0 | 100 (100.0 %) | 100.0 % | 3.4 / 6.0 | 7.9 | 37.3 / 71.0 | 113 / 197 |
-| S2, clearance 16 mm | 100 | 0 | 100 (100.0 %) | 100.0 % | 3.5 / 7.5 | 7.9 | 38.9 / 57.3 | 113 / 172 |
+| S2, clearance 0 mm | 100 | 0 | 62 (62.0 %) | 100.0 % | 4.5 / 56.8 | 7.9 | 35.3 / 56.4 | 111 / 160 |
+| S2, clearance 4 mm | 100 | 0 | 95 (95.0 %) | 100.0 % | 3.2 / 5.8 | 8.0 | 36.2 / 49.8 | 118 / 157 |
+| S2, clearance 8 mm | 100 | 0 | 100 (100.0 %) | 100.0 % | 3.3 / 5.8 | 8.1 | 37.4 / 51.9 | 125 / 213 |
+| S2, clearance 12 mm | 100 | 0 | 100 (100.0 %) | 100.0 % | 3.5 / 6.1 | 8.1 | 39.7 / 58.1 | 131 / 211 |
+| S2, clearance 16 mm | 100 | 0 | 100 (100.0 %) | 100.0 % | 3.5 / 6.5 | 8.2 | 41.1 / 60.4 | 132 / 216 |
 
 | Configuration | (1) | (2) | (3) | (4) | (5) | (6) | time | arm-obstacle | pad-obstacle | arm-table |
 |---|---|---|---|---|---|---|---|---|---|---|
-| S2, clearance 0 mm | 8 | 7 | 0 | 0 | 33 | 25 | 0 | 15 | 24 | 0 |
-| S2, clearance 4 mm | 1 | 2 | 0 | 0 | 5 | 9 | 0 | 1 | 4 | 0 |
-| S2, clearance 8 mm | 1 | 0 | 1 | 1 | 1 | 1 | 0 | 0 | 1 | 0 |
+| S2, clearance 0 mm | 3 | 3 | 0 | 0 | 30 | 28 | 0 | 12 | 22 | 0 |
+| S2, clearance 4 mm | 0 | 0 | 0 | 0 | 1 | 5 | 0 | 0 | 1 | 0 |
+| S2, clearance 8 mm | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | S2, clearance 12 mm | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | S2, clearance 16 mm | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## Limits of these numbers
 
-* Development seeds only. The obstacle clearance was chosen with these seeds (Table 3), so Table 1 is not an independent estimate. The
+* Development seeds only. The obstacle clearance was chosen with these seeds (Table 3), so Table 1 is not an independent estimate, the
   held-out evaluation is. The tracking lag is largest in S2 (the transfer legs are long), up to the value in Table 1.
-* Obstacle mass (71 g), friction (0.6) and the start pose (TCP at 150, 0, 150 mm) are assumptions recorded in `docs/DESIGN.md`.
-* The base and the finger meshes are not in the collision geometry (the base stands on the table by design. The finger pads stand in for the
+* Obstacle mass (71 g), friction (0.6) and the stow start pose (`mjcf_build.STOW_DEG`) are assumptions recorded in `docs/DESIGN.md`.
+* The base and the finger meshes are not in the collision geometry (the base stands on the table by design, the finger pads stand in for the
   fingers). Convex hulls fill hollows, which makes the check conservative. Collisions of the arm with itself are not checked.
 * The cube position and yaw are the scenario's true values (no perception yet).
 * Contact parameters of the cube and pads are MuJoCo defaults with friction 0.6 and 0.8: the grasp success depends on them.

@@ -4,7 +4,7 @@ Collision-aware planning and its execution with contacts, over development seeds
     python scripts/run_planning.py                 # 150 development seeds per configuration, writes docs/PLANNING.md
     python scripts/run_planning.py --seeds 20      # quicker
 
-Scenarios come from `scenario.make_scenario` (families S1 and S2 of `docs/PROTOCOL.md`), only development seeds (0 to 999) are used,
+Scenarios come from `scenario.make_scenario` (families S1 and S2 of `docs/PROTOCOL.md`). Only development seeds (0 to 999) are used,
 the held-out seeds are never touched. Every plan is executed through the servo model (with gravity feed-forward) in the physics
 scene with a free cube held by friction and free obstacles and judged with the success criteria of PROTOCOL section 5.
 
@@ -46,7 +46,7 @@ def rig():
     model = mujoco.MjModel.from_xml_path(str(XML))
     kin = IK.ArmKinematics(par)
     lim = T.limits_from_model(model, par)
-    return par, kin, lim, np.append(model.key_qpos[1][:5], 0.0), par["finger_travel"] * 1e-3
+    return par, kin, lim, np.append(model.key_qpos[2][:5], 0.0), par["finger_travel"] * 1e-3
 
 def run_config(par, kin, lim, q_ready, fo, family: str, seeds, clearance = P.CLEARANCE_MM, collision_free = True):
     """Plan and execute each seed, returns a dict of statistics."""
@@ -163,8 +163,8 @@ millimetres during fast legs, so a plan checked with too small a clearance can t
 
 * Development seeds only. The obstacle clearance was chosen with these seeds (Table 3), so Table 1 is not an independent estimate, the
   held-out evaluation is. The tracking lag is largest in S2 (the transfer legs are long), up to the value in Table 1.
-* Obstacle mass (71 g), friction (0.6) and the start pose (TCP at 150, 0, 150 mm) are assumptions recorded in `docs/DESIGN.md`.
-* The base and the finger meshes are not in the collision geometry (the base stands on the table by design. The finger pads stand in for the
+* Obstacle mass (71 g), friction (0.6) and the stow start pose (`mjcf_build.STOW_DEG`) are assumptions recorded in `docs/DESIGN.md`.
+* The base and the finger meshes are not in the collision geometry (the base stands on the table by design, the finger pads stand in for the
   fingers). Convex hulls fill hollows, which makes the check conservative. Collisions of the arm with itself are not checked.
 * The cube position and yaw are the scenario's true values (no perception yet).
 * Contact parameters of the cube and pads are MuJoCo defaults with friction 0.6 and 0.8: the grasp success depends on them.
