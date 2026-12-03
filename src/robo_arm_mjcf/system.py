@@ -2,7 +2,7 @@
 One episode of the whole system: stow pose, camera image, perception, planning, execution, judging.
 
 The episode starts with the arm in the stow pose (`mjcf_build.STOW_DEG`), out of the camera's view of the work area. The camera image is
-taken there, the poses are estimated from it, the planner works on the estimated scenario (the target centre is given, not perceived)
+taken there, the poses are estimated from it, the planner works on the estimated scenario (the target centre is given, not perceived),
 and the plan is executed and judged in the true scene. With `perception = "truth"` the estimate is replaced by the true poses: the
 ablation A2 of `docs/PROTOCOL.md`. Random draws use their own streams, `SeedSequence([seed, family_id, stream])`.
 """
@@ -20,6 +20,7 @@ import numpy as np
 
 from . import camera as C
 from . import episode as E
+from . import failure as FL
 from . import ik as IK
 from . import perception as PC
 from . import planner as P
@@ -50,11 +51,17 @@ class SystemResult:
     noise_sigma: float = 0.0
     camera_error: Optional[C.CameraError] = None
     perception_s: float = 0.0
-    planning_s: float = 0.0
+    planning_s: float = float("nan")        # wall-clock time of the planner, NaN when it never ran
+    events: FL.Events = dataclasses.field(default_factory = FL.Events)
+    category: str = ""                      # failure category of PROTOCOL section 7 ("" for a success)
 
     @property
     def success(self) -> bool:
         return self.outcome is not None and self.outcome.success
+
+    @property
+    def cycle_time_s(self) -> float:
+        return self.outcome.cycle_time_s if self.outcome is not None else float("nan")
 
     @property
     def perception_failed(self) -> bool:
@@ -69,7 +76,8 @@ def estimated_scenario(sc: Scenario, est: PC.Perception) -> Scenario:
 def run_system_episode(seed: int, family: str, par: Dict[str, float], kin: IK.ArmKinematics, lim: T.Limits, q_start: np.ndarray,
                        finger_open: float, perception: str = "rendered", k: float = 0.0, noise_sigma: Optional[float] = None,
                        camera_error: Optional[C.CameraError] = None, collision_free: bool = True, gravity_ff: bool = True,
-                       off = (), execute: bool = True) -> SystemResult:
+                       off=(), execute: bool = True,
+                       pose_error: Optional[Tuple[float, float, float]] = None) -> SystemResult:
     """
     Run one episode. `k` scales the randomisation of A-09 and A-10 (0 = nominal: no calibration error, sigma 2). Explicit
     `noise_sigma` and `camera_error` override the draws. With execute = False only the perception is run.
@@ -92,9 +100,13 @@ def run_system_episode(seed: int, family: str, par: Dict[str, float], kin: IK.Ar
         mujoco.mj_forward(model, data)
         est = PC.perceive(model, data, np.random.default_rng(np.random.SeedSequence([seed, fid, STREAM_NOISE])), noise_sigma, camera_error)
     res.perception_s = time.perf_counter() - t0
+    if pose_error is not None and est.ok:
+        est = inject_pose_error(sc, est, kin, *pose_error)
     res.estimate = est
     if not est.ok:
         res.reason = est.reason
+        res.events = FL.Events(perception_failure = FL.PERCEPTION_TIME)
+        res.category = FL.classify(res.events)
         return res
     res.pos_error_mm = math.dist(est.cube_xy, sc.pick_xy)
     res.yaw_error_deg = PC.yaw_error_deg(est.cube_yaw, sc.yaw)
@@ -105,6 +117,8 @@ def run_system_episode(seed: int, family: str, par: Dict[str, float], kin: IK.Ar
     jaw = arm_yaw + math.pi / 2.0 - float(kin.roll_for(np.array(arm_yaw), np.array(est.cube_yaw)))
     d = np.array(est.cube_xy) - np.array(sc.pick_xy)
     res.jaw_error_mm = float(d[0] * math.cos(jaw) + d[1] * math.sin(jaw))
+    if res.perception_failed:
+        res.events = FL.Events(perception_failure = FL.PERCEPTION_TIME)
     if not execute:
         return res
 
@@ -113,9 +127,42 @@ def run_system_episode(seed: int, family: str, par: Dict[str, float], kin: IK.Ar
     try:
         plan = P.plan_episode(kin, lim, estimated_scenario(sc, est), q_start, finger_open, collision_free = collision_free)
     except P.PlanningFailure as e:
+        res.planning_s = time.perf_counter() - t0
         res.reason = e.reason
+        res.events = res.events.merged(FL.Events(planning_failure = FL.PLANNING_TIME))
+        res.category = FL.classify(res.events)
         return res
     res.planning_s = time.perf_counter() - t0
     res.stage = "executed"
     res.outcome = E.run_episode(sc, plan, model, par, gravity_ff = gravity_ff, off = off)
+    res.events = res.events.merged(res.outcome.events)
+    res.category = "" if res.outcome.success else FL.classify(res.events)
     return res
+
+def inject_pose_error(sc: Scenario, est: PC.Perception, kin: IK.ArmKinematics, jaw_mm: float, perp_mm: float,
+                      yaw_deg: float) -> PC.Perception:
+    """Shift the estimated cube pose by `jaw_mm` along and `perp_mm` across the true jaw axis and by `yaw_deg` in yaw."""
+    arm_yaw = math.atan2(sc.pick_xy[1], sc.pick_xy[0])
+    jaw = arm_yaw + math.pi / 2.0 - float(kin.roll_for(np.array(arm_yaw), np.array(sc.yaw)))
+    x = est.cube_xy[0] + jaw_mm * math.cos(jaw) - perp_mm * math.sin(jaw)
+    y = est.cube_xy[1] + jaw_mm * math.sin(jaw) + perp_mm * math.cos(jaw)
+    return dataclasses.replace(est, cube_xy = (x, y), cube_yaw = (est.cube_yaw + math.radians(yaw_deg)) % (math.pi / 2.0))
+
+# Configurations of docs/PROTOCOL.md section 4 (the randomised ones R1 to R4 come later). The keyword arguments of
+# `run_system_episode` that define each one, everything else is the nominal system.
+A1_OFF = ("latency", "backlash", "deadband", "quantisation")
+CONFIG_KWARGS = {
+    "C0": {},
+    "A1": {"off": A1_OFF},
+    "A2": {"perception": "truth"},
+    "A3": {"collision_free": False},
+}
+
+def run_config(name: str, seed: int, family: str, par, kin, lim, q_start, finger_open) -> SystemResult:
+    """
+    One episode of protocol configuration `name`: C0 (full system), A1 (ideal servos but torque and speed limits), A2 (true
+    poses instead of the image) or A3 (straight joint-space transfer without collision checking; meant for S2).
+    """
+    if name not in CONFIG_KWARGS:
+        raise ValueError(f"unknown configuration {name!r}")
+    return run_system_episode(seed, family, par, kin, lim, q_start, finger_open, **CONFIG_KWARGS[name])

@@ -2,12 +2,14 @@
 Execution of a plan in the physics scene and the success criteria of `docs/PROTOCOL.md` section 5.
 
 The plan is executed through the servo model with contacts. The cube is held by friction between the pads (no assisted grasp).
-`Monitor` watches every physics step for the collision category of criterion 5 and for obstacle motion (criterion 6).
-`evaluate` applies criteria 1 to 4 at 1.0 s after the gripper has finished opening at the target.
+`Monitor` watches every physics step for the collision category of criterion 5, for obstacle motion (criterion 6), for a lost
+cube and for numerical trouble. `run_episode` applies criteria 1 to 4 at 1.0 s after the gripper has finished opening at the
+target and records the first time of each failure event of `docs/PROTOCOL.md` section 7 (`failure.Events`).
 """
 
 from __future__ import annotations
 
+import hashlib
 import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
@@ -15,6 +17,7 @@ from typing import Dict, List, Optional
 import mujoco
 import numpy as np
 
+from . import failure as FL
 from . import scene as SC
 from . import trajectory as T
 from .scenario import Scenario
@@ -27,6 +30,16 @@ HEIGHT_TOL_MM = 3.0
 OBSTACLE_MOVE_MM = 5.0
 SETTLE_AFTER_RELEASE_S = 1.0
 EPISODE_LIMIT_S = 30.0
+
+class SimInstability(Exception):
+    """A non-finite state or a MuJoCo warning: the episode is stopped (category sim_instability)."""
+
+    def __init__(self, time: float, reason: str):
+        super().__init__(f"{reason} at t = {time:.3f} s")
+        self.time, self.reason = time, reason
+
+class EpisodeTimeout(Exception):
+    """The 30 s limit passed before the gripper had finished opening."""
 
 class Monitor:
     """
@@ -48,9 +61,18 @@ class Monitor:
         self.other_cube_contacts = 0
         self.obstacle_start = None
         self.max_obstacle_move = 0.0
+        self.obstacle_move_time: Optional[float] = None
+        self._warnings0: Optional[int] = None
 
     def __call__(self, data: mujoco.MjData):
         m = self.model
+        warnings = int(sum(w.number for w in data.warning))
+        if self._warnings0 is None:
+            self._warnings0 = warnings
+        if warnings > self._warnings0:
+            raise SimInstability(data.time, "MuJoCo warning")
+        if not (np.isfinite(data.qpos).all() and np.isfinite(data.qvel).all()):
+            raise SimInstability(data.time, "non-finite state")
         if self.obstacle_start is None:
             self.obstacle_start = [data.xpos[b].copy() for b in self.obstacle_bodies]
         for i in range(data.ncon):
@@ -71,6 +93,8 @@ class Monitor:
                     self.first_time = data.time
         for b, p0 in zip(self.obstacle_bodies, self.obstacle_start):
             self.max_obstacle_move = max(self.max_obstacle_move, float(np.linalg.norm(data.xpos[b] - p0)) * 1e3)
+        if self.obstacle_move_time is None and self.max_obstacle_move > OBSTACLE_MOVE_MM:
+            self.obstacle_move_time = data.time
 
     @property
     def collided(self) -> bool:
@@ -87,8 +111,14 @@ class Outcome:
     collisions: Dict[str, int]
     obstacle_move_mm: float
     cycle_time_s: float
-    grasped: bool                      # the cube was lifted by the pads (above the table, still over the pick point)
+    grasped: bool                      # the cube centre was at least FL.LIFT_MIN_MM above its starting height after the lift
     max_lag_mm: float = 0.0            # largest distance between the planned and the actual tool point
+    events: FL.Events = field(default_factory = FL.Events)
+    category: str = ""                 # failure category of PROTOCOL section 7 ("" for a success)
+    saturation: float = float("nan")   # fraction of control frames in which any of the five arm joints is at its torque limit
+    carry_offset_mm: float = float("nan")   # largest distance between the cube centre and the tool point while carried
+    pad_table_clearance_mm: float = float("nan")   # smallest pad-to-table distance when the tool is down, before the fingers close
+    state_hash: str = ""               # SHA-256 of the executed joint trajectory and the cube's final state (requirement R-02)
 
 def run_episode(sc: Scenario, plan: T.Plan, model: mujoco.MjModel, par: Dict[str, float], gravity_ff: bool = True,
                 off = ()) -> Outcome:
@@ -97,18 +127,64 @@ def run_episode(sc: Scenario, plan: T.Plan, model: mujoco.MjModel, par: Dict[str
     cube_body = model.body("cube").id
     cube_q = model.jnt_qposadr[model.body_jntadr[cube_body]]
     cube_v = model.jnt_dofadr[model.body_jntadr[cube_body]]
-    snap = {}
-    t_rel = plan.segment("release")[1] * T.FRAME            # the gripper has finished opening
+    tcp_site = model.site("tcp").id
+    pads = sorted(mon.pads)
+    table = next(iter(mon.table))
+    snap: Dict[str, object] = {}
+    t_lift = plan.segment("rise_pick")[1] * T.FRAME             # the lift is finished
+    t_down = plan.segment("settle_pick_lo")[1] * T.FRAME         # the tool is down, the fingers are still open
+    t_release0 = plan.segment("release")[0] * T.FRAME            # the gripper starts to open at the target
+    t_rel = plan.segment("release")[1] * T.FRAME                 # the gripper has finished opening
     t_eval = t_rel + SETTLE_AFTER_RELEASE_S
+    z0 = {}
+    carry = {"max": 0.0, "lost": None}
+    fromto = np.zeros(6)
 
     def monitor(data):
         mon(data)
-        if "pose" not in snap and data.time >= t_eval:
+        if "z0" not in z0:
+            z0["z0"] = float(data.qpos[cube_q + 2])
+        t = data.time
+        if "pose" not in snap and t >= t_eval:
             snap["pose"] = (data.qpos[cube_q:cube_q + 7].copy(), data.qvel[cube_v:cube_v + 6].copy())
-        if "lift" not in snap and data.time >= plan.segment("rise_pick")[1] * T.FRAME:
+        if "lift" not in snap and t >= t_lift:
             snap["lift"] = data.qpos[cube_q:cube_q + 3].copy()
+        if "down" not in snap and t >= t_down:
+            snap["down"] = min(mujoco.mj_geomDistance(model, data, p, table, 0.05, fromto) for p in pads) * 1e3
+        if t_lift <= t < t_release0 and _lifted(snap, z0):
+            d = float(np.linalg.norm(data.qpos[cube_q:cube_q + 3] - data.site_xpos[tcp_site])) * 1e3
+            carry["max"] = max(carry["max"], d)
+            if carry["lost"] is None and d > FL.DROP_DISTANCE_MM:
+                carry["lost"] = t
+        if t >= EPISODE_LIMIT_S and t_rel > EPISODE_LIMIT_S:
+            raise EpisodeTimeout()                              # 30 s have passed and the gripper has not finished opening
 
-    log = T.execute(model, par, plan, off = off, gravity_ff = gravity_ff, start_keyframe = None, monitor = monitor)
+    events = {}
+    log = None
+    try:
+        log = T.execute(model, par, plan, off = off, gravity_ff = gravity_ff, start_keyframe = None, monitor = monitor)
+    except SimInstability as e:
+        events["sim_instability"] = e.time
+    except EpisodeTimeout:
+        events["timeout"] = EPISODE_LIMIT_S
+    if mon.first_time is not None:
+        events["collision"] = mon.first_time
+    if mon.obstacle_move_time is not None:
+        events["collision"] = min(events.get("collision", math.inf), mon.obstacle_move_time)
+    lifted = _lifted(snap, z0)
+    if "lift" in snap and not lifted:
+        events["grasp_failure"] = t_lift
+    if carry["lost"] is not None:
+        events["drop_in_transit"] = carry["lost"]
+    nan = float("nan")
+    clearance = float(snap.get("down", nan))
+    if "pose" not in snap:                                    # stopped before the evaluation time
+        failed = ["instability"] if "sim_instability" in events else ["time"]
+        ev = FL.Events(**events)
+        return Outcome(success = False, failed = failed, place_error_mm = nan, tilt_deg = nan, cube_height_mm = nan, speed_mm_s = nan,
+                       collisions = dict(mon.collisions), obstacle_move_mm = mon.max_obstacle_move, cycle_time_s = t_rel,
+                       grasped = bool(lifted), events = ev, category = FL.classify(ev), carry_offset_mm = carry["max"],
+                       pad_table_clearance_mm = clearance)
     pose, vel = snap["pose"]
     pos = pose[:3] * 1e3
     quat = pose[3:7]
@@ -132,9 +208,27 @@ def run_episode(sc: Scenario, plan: T.Plan, model: mujoco.MjModel, par: Dict[str
         failed.append("6")
     if t_eval > EPISODE_LIMIT_S:
         failed.append("time")
-    lifted = "lift" in snap and math.hypot(snap["lift"][0] * 1e3 - sc.pick_xy[0], snap["lift"][1] * 1e3 - sc.pick_xy[1]) < 15 \
-        and snap["lift"][2] * 1e3 > SC.CUBE_SIDE / 2 + 20
+    if any(c in failed for c in ("1", "2", "3", "4")):
+        events["placement_error"] = t_eval
+    if "time" in failed:
+        events["timeout"] = EPISODE_LIMIT_S
+    if "sim_instability" in events:                          # the run stopped after the evaluation time
+        failed.append("instability")
+    ev = FL.Events(**events)
+    sat = float(log.saturated[:, :5].any(axis = 1).mean()) if log is not None else float("nan")
+    digest = hashlib.sha256()
+    if log is not None:
+        digest.update(np.ascontiguousarray(log.q).tobytes())
+        digest.update(np.ascontiguousarray(log.tcp).tobytes())
+    digest.update(np.ascontiguousarray(pose).tobytes())
+    digest.update(np.ascontiguousarray(vel).tobytes())
     return Outcome(success = not failed, failed = failed, place_error_mm = err, tilt_deg = tilt, cube_height_mm = float(pos[2]),
                    speed_mm_s = lin, collisions = dict(mon.collisions), obstacle_move_mm = mon.max_obstacle_move,
                    cycle_time_s = t_rel, grasped = bool(lifted),
-                   max_lag_mm = float(np.linalg.norm(T.tracking_error(log), axis = 1).max()))
+                   max_lag_mm = float(np.linalg.norm(T.tracking_error(log), axis = 1).max()) if log is not None else float("nan"),
+                   events = ev, category = "" if not failed else FL.classify(ev), saturation = sat, carry_offset_mm = carry["max"],
+                   pad_table_clearance_mm = clearance, state_hash = digest.hexdigest())
+
+def _lifted(snap, z0) -> bool:
+    """The cube centre is at least FL.LIFT_MIN_MM above its starting height once the lift is finished."""
+    return "lift" in snap and "z0" in z0 and (snap["lift"][2] - z0["z0"]) * 1e3 >= FL.LIFT_MIN_MM

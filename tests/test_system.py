@@ -10,6 +10,7 @@ mujoco = pytest.importorskip("mujoco")
 
 from robo_arm_mjcf import arm_parameters as AP  # noqa: E402
 from robo_arm_mjcf import camera as C  # noqa: E402
+from robo_arm_mjcf import failure as FL  # noqa: E402
 from robo_arm_mjcf import ik as IK  # noqa: E402
 from robo_arm_mjcf import perception as PC  # noqa: E402
 from robo_arm_mjcf import scenario as SCN  # noqa: E402
@@ -87,3 +88,81 @@ def test_perception_failed_flags():
     assert not ok.perception_failed
     assert SY.SystemResult(0, "S1", "executed", estimate = PC.Perception(True), pos_error_mm = 21.0, yaw_error_deg = 0.0).perception_failed
     assert SY.SystemResult(0, "S1", "executed", estimate = PC.Perception(True), pos_error_mm = 1.0, yaw_error_deg = -21.0).perception_failed
+
+# ---------------------------------------------------------------------------------------------------- Categories
+
+def test_a_successful_episode_has_no_category(rig):
+    r = run(rig, 0, "S1", perception = "truth")
+    assert r.success and r.category == "" and r.events.perception_failure is None and r.cycle_time_s > 5.0
+
+def test_perception_failure_event_and_category_when_nothing_is_detected(rig, monkeypatch):
+    monkeypatch.setattr(PC, "perceive", lambda *a, **k: PC.Perception(False, "no cube blob"))
+    par, kin, lim, q0, fo = rig
+    r = SY.run_system_episode(0, "S1", par, kin, lim, q0, fo)
+    assert r.stage == "perception" and r.category == "perception_failure"
+    assert r.events.perception_failure == FL.PERCEPTION_TIME and r.outcome is None
+
+def test_wrong_estimate_that_still_succeeds_is_not_classified(rig, monkeypatch):
+    """A perception failure is an event. The category is only given to a failed episode (earliest-event rule)."""
+    r = run(rig, 0, "S1", perception = "truth", pose_error = (0.0, 0.0, 0.0))
+    assert r.success and r.category == ""
+
+def test_wrong_estimate_that_fails_is_a_perception_failure(rig):
+    r = run(rig, 0, "S1", perception = "truth", pose_error = (0.0, 40.0, 0.0))       # 40 mm across the jaw axis: above the 20 mm limit
+    assert r.perception_failed and r.events.perception_failure == FL.PERCEPTION_TIME
+    assert not r.success and r.category == "perception_failure"
+
+def test_planning_failure_category(rig, monkeypatch):
+    from robo_arm_mjcf import planner as P
+
+    def fail(*a, **k):
+        raise P.PlanningFailure("no path")
+
+    monkeypatch.setattr(P, "plan_episode", fail)
+    r = run(rig, 0, "S1", perception = "truth")
+    assert r.stage == "planning" and r.category == "planning_failure" and r.events.planning_failure == FL.PLANNING_TIME
+
+def test_perception_failure_precedes_a_later_planning_failure(rig, monkeypatch):
+    from robo_arm_mjcf import planner as P
+    monkeypatch.setattr(P, "plan_episode", lambda *a, **k: (_ for _ in ()).throw(P.PlanningFailure("no path")))
+    r = run(rig, 0, "S1", perception = "truth", pose_error = (0.0, 40.0, 0.0))
+    assert r.category == "perception_failure" and r.events.planning_failure == FL.PLANNING_TIME
+
+def test_physical_failure_is_classified_through_the_system_layer(rig):
+    r = run(rig, 1, "S2", perception = "truth", collision_free = False)
+    assert not r.success and r.category == "collision" and r.events.collision is not None
+
+def test_inject_pose_error_moves_along_and_across_the_true_jaw_axis(rig):
+    par, kin, lim, q0, fo = rig
+    sc = SCN.make_scenario(0, "S1")
+    est = PC.Perception(True, "", tuple(sc.pick_xy), float(sc.yaw) % (math.pi / 2), ())
+    arm_yaw = math.atan2(sc.pick_xy[1], sc.pick_xy[0])
+    jaw = arm_yaw + math.pi / 2 - float(kin.roll_for(np.array(arm_yaw), np.array(sc.yaw)))
+    e = SY.inject_pose_error(sc, est, kin, 5.0, 0.0, 0.0)
+    d = np.array(e.cube_xy) - np.array(est.cube_xy)
+    assert np.linalg.norm(d) == pytest.approx(5.0) and d @ [math.cos(jaw), math.sin(jaw)] == pytest.approx(5.0)
+    e = SY.inject_pose_error(sc, est, kin, 0.0, 3.0, 0.0)
+    d = np.array(e.cube_xy) - np.array(est.cube_xy)
+    assert np.linalg.norm(d) == pytest.approx(3.0) and abs(d @ [math.cos(jaw), math.sin(jaw)]) < 1e-9
+    e = SY.inject_pose_error(sc, est, kin, 0.0, 0.0, 10.0)
+    assert PC.yaw_error_deg(e.cube_yaw, est.cube_yaw) == pytest.approx(10.0)
+
+def test_jaw_error_reported_equals_the_injected_value(rig):
+    r = run(rig, 2, "S1", perception = "truth", pose_error = (4.0, 2.0, 0.0), execute = False)
+    assert r.jaw_error_mm == pytest.approx(4.0, abs = 1e-6) and r.pos_error_mm == pytest.approx(math.hypot(4.0, 2.0))
+
+@pytest.mark.parametrize("name,family", [("C0", "S1"), ("A1", "S1"), ("A2", "S2"), ("A3", "S2")])
+def test_protocol_configurations_run(rendering, rig, name, family):
+    par, kin, lim, q0, fo = rig
+    r = SY.run_config(name, 0, family, par, kin, lim, q0, fo)
+    assert r.stage == "executed" and r.outcome is not None
+    if r.outcome.success:
+        assert r.category == ""
+    else:
+        assert r.category in FL.CATEGORIES and r.category != "unclassified"
+    assert (name == "A2") == (r.pos_error_mm == 0.0)
+
+def test_unknown_configuration_is_rejected(rig):
+    par, kin, lim, q0, fo = rig
+    with pytest.raises(ValueError):
+        SY.run_config("R9", 0, "S1", par, kin, lim, q0, fo)
