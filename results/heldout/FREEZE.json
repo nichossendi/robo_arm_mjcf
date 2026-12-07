@@ -1,0 +1,49 @@
+{
+  "protocol_tag": "protocol-v1",
+  "code_sha256": "dc8de8236b392e054099914eaad4c76ff8c21ca7919d7924e6de919a1567e4af",
+  "cells": {
+    "C0 S1": "dc7619642ca74e67",
+    "C0 S2": "dc7619642ca74e67",
+    "A1 S1": "6a50d4b95be03526",
+    "A1 S2": "6a50d4b95be03526",
+    "A2 S1": "88cd46538ba73fa2",
+    "A2 S2": "88cd46538ba73fa2",
+    "A3 S2": "7c995b769520bbad",
+    "R1 S1": "7a0844f5bd85a2e5",
+    "R1 S2": "7a0844f5bd85a2e5",
+    "R2 S1": "9c8ea89eb87a713c",
+    "R2 S2": "9c8ea89eb87a713c",
+    "R3 S1": "e261bc4930258ef2",
+    "R3 S2": "e261bc4930258ef2",
+    "R4 S1": "2f18685903a69407",
+    "R4 S2": "2f18685903a69407"
+  },
+  "cell_order": [
+    "C0 S1",
+    "C0 S2",
+    "A1 S1",
+    "A1 S2",
+    "A2 S1",
+    "A2 S2",
+    "A3 S2",
+    "R1 S1",
+    "R1 S2",
+    "R2 S1",
+    "R2 S2",
+    "R3 S1",
+    "R3 S2",
+    "R4 S1",
+    "R4 S2"
+  ],
+  "heldout_seeds": [
+    10000,
+    10499
+  ],
+  "versions": {
+    "python": "3.10.20",
+    "numpy": "2.2.6",
+    "mujoco": "3.16.0",
+    "platform": "Linux-6.18.44-fc-v242-x86_64-with-glibc2.39"
+  },
+  "frozen_utc": "2026-11-06 18:18:33"
+}

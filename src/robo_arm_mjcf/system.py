@@ -24,6 +24,7 @@ from . import failure as FL
 from . import ik as IK
 from . import perception as PC
 from . import planner as P
+from . import randomisation as RD
 from . import scene as SC
 from . import trajectory as T
 from .scenario import FAMILY_ID, Scenario, make_scenario
@@ -52,6 +53,7 @@ class SystemResult:
     camera_error: Optional[C.CameraError] = None
     perception_s: float = 0.0
     planning_s: float = float("nan")        # wall-clock time of the planner, NaN when it never ran
+    randomisation: Optional[RD.Draw] = None  # the drawn plant parameters (assumptions A-01 to A-08, A-11 to A-15) when k > 0
     events: FL.Events = dataclasses.field(default_factory = FL.Events)
     category: str = ""                      # failure category of PROTOCOL section 7 ("" for a success)
 
@@ -79,7 +81,8 @@ def run_system_episode(seed: int, family: str, par: Dict[str, float], kin: IK.Ar
                        off=(), execute: bool = True,
                        pose_error: Optional[Tuple[float, float, float]] = None) -> SystemResult:
     """
-    Run one episode. `k` scales the randomisation of A-09 and A-10 (0 = nominal: no calibration error, sigma 2). Explicit
+    Run one episode. `k` scales the randomisation of the whole assumption register (0 = nominal: the servo, friction and mass
+    of the plant as in the table, no calibration error, sigma 2, `randomisation.py` for the plant, A-09 and A-10 for the camera). Explicit
     `noise_sigma` and `camera_error` override the draws. With execute = False only the perception is run.
     """
     sc = make_scenario(seed, family)
@@ -90,6 +93,11 @@ def run_system_episode(seed: int, family: str, par: Dict[str, float], kin: IK.Ar
         camera_error = C.draw_camera_error(np.random.default_rng(np.random.SeedSequence([seed, fid, STREAM_CAMERA])), k)
     res = SystemResult(seed, family, "perception", noise_sigma = noise_sigma, camera_error = camera_error)
     model = SC.build_scene(sc, True)
+    par_run, ff_kp = par, None
+    if k > 0:                                         # the plant is randomised, the planner and the feed-forward stay nominal
+        res.randomisation = RD.draw(seed, fid, k)
+        ff_kp = RD.nominal_stiffness(model)
+        par_run = RD.apply(model, par, res.randomisation)
 
     t0 = time.perf_counter()
     if perception == "truth":
@@ -134,7 +142,7 @@ def run_system_episode(seed: int, family: str, par: Dict[str, float], kin: IK.Ar
         return res
     res.planning_s = time.perf_counter() - t0
     res.stage = "executed"
-    res.outcome = E.run_episode(sc, plan, model, par, gravity_ff = gravity_ff, off = off)
+    res.outcome = E.run_episode(sc, plan, model, par_run, gravity_ff = gravity_ff, off = off, ff_kp = ff_kp)
     res.events = res.events.merged(res.outcome.events)
     res.category = "" if res.outcome.success else FL.classify(res.events)
     return res
@@ -148,7 +156,7 @@ def inject_pose_error(sc: Scenario, est: PC.Perception, kin: IK.ArmKinematics, j
     y = est.cube_xy[1] + jaw_mm * math.sin(jaw) + perp_mm * math.cos(jaw)
     return dataclasses.replace(est, cube_xy = (x, y), cube_yaw = (est.cube_yaw + math.radians(yaw_deg)) % (math.pi / 2.0))
 
-# Configurations of docs/PROTOCOL.md section 4 (the randomised ones R1 to R4 come later). The keyword arguments of
+# Configurations of docs/PROTOCOL.md section 4 (R1 to R4 are C0 with the randomisation scale k = 0.5, 1, 1.5, 2). The keyword arguments of
 # `run_system_episode` that define each one, everything else is the nominal system.
 A1_OFF = ("latency", "backlash", "deadband", "quantisation")
 CONFIG_KWARGS = {
@@ -156,12 +164,17 @@ CONFIG_KWARGS = {
     "A1": {"off": A1_OFF},
     "A2": {"perception": "truth"},
     "A3": {"collision_free": False},
+    "R1": {"k": 0.5},
+    "R2": {"k": 1.0},
+    "R3": {"k": 1.5},
+    "R4": {"k": 2.0},
 }
 
 def run_config(name: str, seed: int, family: str, par, kin, lim, q_start, finger_open) -> SystemResult:
     """
     One episode of protocol configuration `name`: C0 (full system), A1 (ideal servos but torque and speed limits), A2 (true
-    poses instead of the image) or A3 (straight joint-space transfer without collision checking; meant for S2).
+    poses instead of the image), A3 (straight joint-space transfer without collision checking, meant for S2) or R1 to R4 (C0 at
+    randomisation scale k = 0.5, 1, 1.5, 2).
     """
     if name not in CONFIG_KWARGS:
         raise ValueError(f"unknown configuration {name!r}")

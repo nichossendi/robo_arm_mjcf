@@ -121,8 +121,11 @@ class Outcome:
     state_hash: str = ""               # SHA-256 of the executed joint trajectory and the cube's final state (requirement R-02)
 
 def run_episode(sc: Scenario, plan: T.Plan, model: mujoco.MjModel, par: Dict[str, float], gravity_ff: bool = True,
-                off = ()) -> Outcome:
-    """Execute `plan` (starting from its first row) in the dynamic scene `model` and judge the episode."""
+                off = (), ff_kp: Optional[np.ndarray] = None) -> Outcome:
+    """
+    Execute `plan` (starting from its first row) in the dynamic scene `model` and judge the episode. `ff_kp` is the stiffness
+    the controller assumes for its gravity feed-forward (default: that of `model`. The randomised plants differ from it).
+    """
     mon = Monitor(model)
     cube_body = model.body("cube").id
     cube_q = model.jnt_qposadr[model.body_jntadr[cube_body]]
@@ -162,7 +165,7 @@ def run_episode(sc: Scenario, plan: T.Plan, model: mujoco.MjModel, par: Dict[str
     events = {}
     log = None
     try:
-        log = T.execute(model, par, plan, off = off, gravity_ff = gravity_ff, start_keyframe = None, monitor = monitor)
+        log = T.execute(model, par, plan, off = off, gravity_ff = gravity_ff, ff_kp = ff_kp, start_keyframe = None, monitor = monitor)
     except SimInstability as e:
         events["sim_instability"] = e.time
     except EpisodeTimeout:

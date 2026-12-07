@@ -1,5 +1,5 @@
 """
-Hobby servo behaviour for the MuJoCo model.
+Hobby-servo behaviour for the MuJoCo model.
 
 `sim/robo_arm.xml` holds ideal position actuators (stiffness, damping, a force limit). `ServoBank` wraps the compiled
 model and adds, around those actuators, what a hobby servo does that an ideal one does not:
@@ -15,14 +15,15 @@ model and adds, around those actuators, what a hobby servo does that an ideal on
     error by half the play and gives the lag after a reversal. It does not reproduce the hunting a real servo can show.
   * **Deadband** (A-04): inside `servo_deadband` of the target the drive is zero, so the joint rests anywhere inside it.
   * **Torque-speed limit** (A-02): the torque the servo can deliver in the direction of motion falls linearly from
-    the usable torque at standstill to zero at the no-load speed, braking torque is the full usable torque. This is
-    the standard permanent-magnet DC motor line and is an assumption (A-12), not a measurement.
+    the usable torque at standstill to zero at the no-load speed. Braking torque is the full usable torque. This is
+    the standard permanent-magnet DC motor line and is an assumption (A-12), not a measurement. With `par["servo_speed_exp"]` = p
+    (default 1) the fall is `1 - (v / v_nl) ** p`, the flatter curves of the A-12 range.
 
 Each effect can be switched off on its own (requirement S-03) by naming it in `off`: `frame`, `quantisation`, `latency`,
-`backlash`, `deadband`, `speed_limit` (the torque no longer falls with speed. It acts on the torque limit, so it shows only while `torque_limit` is on)
+`backlash`, `deadband`, `speed_limit` (the torque no longer falls with speed, it acts on the torque limit, so it shows only while `torque_limit` is on)
 and `torque_limit` (no force limit at all).
 `ServoBank(model, par, off = IDEAL)` is the position actuator of `robo_arm.xml` as it stands (stiffness, damping, usable-torque
-limit), `off = ALL` removes the torque limit too.
+limit). `off = ALL` removes the torque limit too.
 
 Units follow the joint: radians and N.m for hinges, metres and N for the gripper slide. For the gripper the
 servo shaft is the pinion, so angles of the servo are converted with the pinion pitch radius (`pinion_pitch_r`).
@@ -52,7 +53,7 @@ class ServoBank:
         self.off = frozenset(off)
         unknown = self.off - set(ALL)
         if unknown:
-            raise ValueError(f"unknown effect(s) {sorted(unknown)}, choose from {ALL}")
+            raise ValueError(f"unknown effect(s) {sorted(unknown)}; choose from {ALL}")
         self.dt = float(model.opt.timestep)
         rp = par["pinion_pitch_r"] * 1e-3            # m per rad of the pinion
         self.ratio = np.array([1.0] * 5 + [rp])       # joint units per rad of servo shaft
@@ -61,6 +62,7 @@ class ServoBank:
         self.quant = math.radians(par["servo_quant"]) * self.ratio
         self.deadband = math.radians(par["servo_deadband"]) * self.ratio
         self.play = math.radians(par["servo_backlash"]) * self.ratio
+        self.speed_exp = float(par.get("servo_speed_exp", 1.0))        # A-12: 1 = linear fall of the torque with speed
         self.frame_steps = max(1, int(round(par["servo_frame"] * 1e-3 / self.dt)))
         pure = par["servo_latency"] * 1e-3 - 0.5 * par["servo_frame"] * 1e-3
         self.delay_steps = max(0, int(round(pure / self.dt)))
@@ -70,6 +72,7 @@ class ServoBank:
         self.reset(None)
 
     # ------------------------------------------------------------------ state
+
     def reset(self, data: Optional[mujoco.MjData], target: Optional[np.ndarray] = None):
         """Forget the command history. With `data`, start every servo at its present angle (or at `target`)."""
         q = np.zeros(6) if data is None else data.qpos[self.qadr].copy()
@@ -81,6 +84,7 @@ class ServoBank:
         self._ref = start.copy()
 
     # ------------------------------------------------------------------ pieces (public so that tests can check each)
+
     def torque_limits(self, velocity: np.ndarray):
         """(lower, upper) force limits for the joint velocities (joint units/s): driving falls to 0 at the no-load speed."""
         v = np.asarray(velocity, float)
@@ -89,7 +93,7 @@ class ServoBank:
             return -big, big
         if "speed_limit" in self.off:
             return -self.tau, self.tau.copy()
-        drive = self.tau * np.clip(1.0 - np.abs(v) / self.v_nl, 0.0, 1.0)
+        drive = self.tau * np.clip(1.0 - (np.abs(v) / self.v_nl) ** self.speed_exp, 0.0, 1.0)
         up = np.where(v >= 0, drive, self.tau)
         lo = np.where(v >= 0, -self.tau, -drive)
         return lo, up
@@ -106,6 +110,7 @@ class ServoBank:
         return np.where(np.abs(e) <= self.deadband, q, y - np.sign(e) * self.deadband)
 
     # ------------------------------------------------------------------ stepping
+
     def apply(self, data: mujoco.MjData, target: np.ndarray):
         """Set `data.ctrl` and the force limits for the next physics step from the commanded `target`."""
         q = data.qpos[self.qadr]

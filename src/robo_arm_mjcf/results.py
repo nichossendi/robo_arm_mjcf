@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List
 
 from . import episode as E
+from . import randomisation as RD
 from . import system as SY
 
 FIELDS = ("seed", "family", "config", "config_hash", "success", "category", "failed_criteria", "stage", "cycle_s", "place_err_mm",
@@ -26,10 +27,11 @@ NAN = float("nan")
 def config_hash(name: str, par: Dict[str, float]) -> str:
     """
     SHA-256 (first 16 hex digits) of everything that defines the configuration: its name and keyword arguments, the arm and servo
-    parameters (`cad/arm_parameters.csv`) and the judging constants of the episode runner.
+    parameters (`cad/arm_parameters.csv`), the randomisation ranges and limits and the judging constants of the episode runner.
     """
     spec = dict(name = name, kwargs = {k: (list(v) if isinstance(v, tuple) else v) for k, v in SY.CONFIG_KWARGS[name].items()},
                 parameters = {k: float(v) for k, v in sorted(par.items())},
+                randomisation = dict(ranges = RD.RANGES, limits = RD.LIMITS, stream = RD.STREAM_DR),
                 judging = dict(tolerance_xy = E.TOLERANCE_XY_MM, upright = E.UPRIGHT_DEG, rest_lin = E.REST_LIN_MM_S, rest_ang = E.REST_ANG_RAD_S,
                              height = E.HEIGHT_TOL_MM, obstacle = E.OBSTACLE_MOVE_MM, settle = E.SETTLE_AFTER_RELEASE_S, limit = E.EPISODE_LIMIT_S))
     return hashlib.sha256(json.dumps(spec, sort_keys = True).encode()).hexdigest()[:16]

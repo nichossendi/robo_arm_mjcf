@@ -2,7 +2,7 @@
 
 **A reproducible CAD-to-MuJoCo pipeline and seeded benchmark for a 3D-printable, hobby-servo pick-and-place arm.**
 
-> **Status:** The environment check, requirements, evaluation protocol, the kinematic and torque design study (`docs/DESIGN.md`) and a scripted reference model of the whole arm, CAD parts 1 and 2 (`docs/CAD_SPEC.md`) and the CAD-to-MuJoCo pipeline (`scripts/build_mjcf.py`, generating `sim/robo_arm.xml` from CAD tables and meshes) exist. The Fusion 360 CAD master and the results do not exist yet. The servo outlines in the CAD are provisional until the real servos are measured. A servo model (command frame, latency, quantisation, deadband, backlash, torque-speed limit) wraps the MJCF's ideal position actuators (`docs/ACTUATORS.md`) and inverse kinematics, trajectories and a collision-aware RRT-Connect planner run in a physics scene with a friction-held cube and free obstacles (`docs/TRAJECTORIES.md`, `docs/PLANNING.md`) and the cube and obstacle poses are estimated from a rendered overhead camera image (`docs/PERCEPTION.md`) and the whole system is run as an integrated pick-and-place with the failure taxonomy, the secondary metrics and a gripper test under contact (`docs/INTEGRATION.md`). This README describes the plan and is updated as each part is finished. Nothing here has been validated on hardware and all results will be simulation results.
+> **Status:** The environment check, requirements, evaluation protocol, the kinematic and torque design study (`docs/DESIGN.md`) and a scripted reference model of the whole arm, CAD parts 1 and 2 (`docs/CAD_SPEC.md`) and the CAD-to-MuJoCo pipeline (`scripts/build_mjcf.py`, generating `sim/robo_arm.xml` from CAD tables and meshes) exist. The Fusion 360 CAD master and the results do not exist yet. The servo outlines in the CAD are provisional until the real servos are measured. A servo model (command frame, latency, quantisation, deadband, backlash, torque-speed limit) wraps the MJCF's ideal position actuators (`docs/ACTUATORS.md`) and inverse kinematics, trajectories and a collision-aware RRT-Connect planner run in a physics scene with a friction-held cube and free obstacles (`docs/TRAJECTORIES.md`, `docs/PLANNING.md`) and the cube and obstacle poses are estimated from a rendered overhead camera image (`docs/PERCEPTION.md`) and the whole system is run as an integrated pick-and-place with the failure taxonomy, the secondary metrics and a gripper test under contact (`docs/INTEGRATION.md`) and the benchmark of 15 cells has been run once on the held-out seeds (`docs/BENCHMARK.md`, `docs/RESULTS.md`). This README describes the plan and is updated as each part is finished. Nothing here has been validated on hardware and all results will be simulation results.
 
 ## What this project is
 
@@ -56,6 +56,8 @@ python scripts/run_perception.py              # rendered-image perception and th
 python scripts/run_perception.py --seeds 20   # quicker
 python scripts/run_integration.py             # configurations C0, A1, A2, A3 with failure categories and the gripper test, writes docs/INTEGRATION.md (about 15 minutes on two cores)
 python scripts/run_integration.py --seeds 20  # quicker
+python scripts/run_benchmark.py --set dev --seeds 20      # dry run of the 15 cells on development seeds (about 4 minutes)
+python scripts/run_benchmark.py --set heldout --report-only  # rebuild docs/BENCHMARK.md from results/heldout/episodes.csv (the held-out run itself is spent)
 ```
 
 ### CAD reference model (optional)
@@ -86,7 +88,7 @@ docs/REQUIREMENTS.md     Testable requirements and their verification status
 docs/PROTOCOL.md         Evaluation protocol (frozen by the git tag protocol-v1)
 docs/DESIGN.md           Arm design and torque analysis
 docs/SERVO_SPECS.md      Servo values, sources and open conflicts
-docs/CAD_SPEC.md         Dimensioned specification of CAD parts 1 and 2 (base, turret, links; wrist and gripper)
+docs/CAD_SPEC.md         Dimensioned specification of CAD parts 1 and 2 (base, turret, links, wrist and gripper)
 docs/FUSION_GUIDE.md     Step-by-step Fusion 360 build of CAD parts 1 and 2 and the export check
 docs/TOPOLOGY_STUDY.md   Topology optimisation assessed for the printed parts and the decision
 docs/TRAJECTORIES.md     Generated reachability and grasp-pose error of the pick-and-place plans through the servo model
@@ -95,6 +97,8 @@ docs/ACTUATORS.md        Actuator recommendation and torque margins of the candi
 docs/ARM_MASS_PROPERTIES.md  Generated mass, centre of mass and gravity torque of the arm (M-03)
 docs/PERCEPTION.md       Generated accuracy of the image-based estimate, the whole-system results (A2, k = 0, 1, 2) and the F-04 error budget
 docs/INTEGRATION.md      Generated results of the integrated pick-and-place (C0, A1, A2, A3), the failure categories, the secondary metrics and the gripper test (F-04, F-07)
+docs/BENCHMARK.md        Generated results of the held-out benchmark: 15 cells of 500 episodes, Wilson intervals, prespecified comparisons, failure categories, secondary metrics
+docs/RESULTS.md          Findings and hypotheses read from the benchmark tables
 docs/figures/            Dimensioned drawing sheets (1 to 5), assembly renders of the arm and the tool and an example of the perception
 scripts/                 Command-line entry points (environment check, design study, design check, document audit, CAD build and drawings, MJCF build)
 src/robo_arm_mjcf/       Library code (kinematics, statics, servos, gripper, design study, load sharing, CAD parameters and
@@ -107,6 +111,7 @@ src/robo_arm_mjcf/       Library code (kinematics, statics, servos, gripper, des
                          overhead camera model and calibration error (camera), estimator of the cube and obstacle poses (perception),
                          one episode of the whole system and the protocol configurations (system),
                          failure taxonomy (failure), statistics (stats), results rows and configuration hash (results),
+                         domain randomisation of the assumption register (randomisation),
                          plane-stress finite elements and topology optimisation)
 sim/                     Generated robo_arm.xml and one STL mesh per part in its body frame
 tests/                   Unit and integration tests
@@ -116,6 +121,7 @@ cad/                     Servo measurement tables (MG996R and micro servos), pri
 requirements-cad.txt     Optional dependencies for the CAD reference model and the topology study (cadquery, matplotlib, scipy)
 results/topology/        Summary CSV of the topology study
 results/                 Per-episode results CSVs (integration_dev.csv and the gripper test rows are regenerated by scripts/run_integration.py and not stored)
+results/heldout/         The held-out run: FREEZE.json (code, parameter and cell hashes), episodes.csv (7,500 rows), DONE.json. Never regenerate, see docs/PROTOCOL.md section 9
 ```
 
 ## Method principles
@@ -131,7 +137,7 @@ results/                 Per-episode results CSVs (integration_dev.csv and the g
 |---|---|---|
 | 1 | Environment, requirements, evaluation protocol | done |
 | 2 | Kinematic and torque design in Python | done (design decisions confirmed 26/10/2026) |
-| 3 | CAD part 1: base, shoulder, links | reference model and drawings done; Fusion 360 master and servo measurements pending |
+| 3 | CAD part 1: base, shoulder, links | reference model and drawings done, Fusion 360 master and servo measurements pending |
 | 4 | CAD part 2: wrist, gripper, mount interface | reference model, drawings and checks done, Fusion 360 master and micro servo measurements pending |
 | 5 | CAD-to-MuJoCo pipeline | done for the reference model (mass, centre, kinematics and stability tests), Fusion export comparison pending the Fusion master |
 | 6 | Simulation model with servo behaviour | done (servo model, actuator recommendation, parameters unmeasured) |
@@ -139,7 +145,7 @@ results/                 Per-episode results CSVs (integration_dev.csv and the g
 | 8 | Collision-aware planning | done (RRT-Connect, physics scene, success criteria on development seeds, held-out seeds untouched) |
 | 9 | Perception | done (rendered overhead image, model-fit estimator, whole system on development seeds, real camera error unmeasured) |
 | 10 | Integrated pick-and-place | done (failure classifier, secondary metrics, statistics, results rows, determinism test, gripper test, development seeds only) |
-| 11 | Held-out benchmark | not started |
+| 11 | Held-out benchmark | done (15 cells x 500 episodes run once on the held-out seeds, frozen and guarded, C0 500/500 in S1 and S2, lowest cell R4 S2 49.6 %) |
 | 12 | Ablations and domain randomisation | not started |
 | 13 | Optional module (grasp-type experiment or a thin ROS 2 wrapper) | not started |
 | 14 | Documentation, report, build-decision document | not started |

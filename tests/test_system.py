@@ -89,7 +89,7 @@ def test_perception_failed_flags():
     assert SY.SystemResult(0, "S1", "executed", estimate = PC.Perception(True), pos_error_mm = 21.0, yaw_error_deg = 0.0).perception_failed
     assert SY.SystemResult(0, "S1", "executed", estimate = PC.Perception(True), pos_error_mm = 1.0, yaw_error_deg = -21.0).perception_failed
 
-# ---------------------------------------------------------------------------------------------------- Categories
+# ---------------------------------------------------------------------------------------------------- Ccategories
 
 def test_a_successful_episode_has_no_category(rig):
     r = run(rig, 0, "S1", perception = "truth")
@@ -103,7 +103,7 @@ def test_perception_failure_event_and_category_when_nothing_is_detected(rig, mon
     assert r.events.perception_failure == FL.PERCEPTION_TIME and r.outcome is None
 
 def test_wrong_estimate_that_still_succeeds_is_not_classified(rig, monkeypatch):
-    """A perception failure is an event. The category is only given to a failed episode (earliest-event rule)."""
+    """A perception failure is an event, the category is only given to a failed episode (earliest-event rule)."""
     r = run(rig, 0, "S1", perception = "truth", pose_error = (0.0, 0.0, 0.0))
     assert r.success and r.category == ""
 
@@ -166,3 +166,22 @@ def test_unknown_configuration_is_rejected(rig):
     par, kin, lim, q0, fo = rig
     with pytest.raises(ValueError):
         SY.run_config("R9", 0, "S1", par, kin, lim, q0, fo)
+
+# ---------------------------------------------------------------------------------------------------- R1 to R4
+def test_randomised_configurations_are_defined_with_the_protocol_scales():
+    assert [SY.CONFIG_KWARGS[n]["k"] for n in ("R1", "R2", "R3", "R4")] == [0.5, 1.0, 1.5, 2.0]
+
+def test_a_randomised_episode_records_its_draw_and_is_reproducible(rendering, rig):
+    par, kin, lim, q0, fo = rig
+    a = SY.run_config("R2", 4, "S1", par, kin, lim, q0, fo)
+    b = SY.run_config("R2", 4, "S1", par, kin, lim, q0, fo)
+    assert a.randomisation is not None and a.randomisation.k == 1.0 and a.randomisation.values == b.randomisation.values
+    assert a.outcome.state_hash == b.outcome.state_hash
+    assert SY.run_config("C0", 4, "S1", par, kin, lim, q0, fo).randomisation is None
+
+def test_randomisation_does_not_change_the_nominal_model_for_the_next_episode(rig):
+    par, kin, lim, q0, fo = rig
+    SY.run_system_episode(3, "S1", par, kin, lim, q0, fo, perception = "truth", k = 2.0)
+    a = SY.run_system_episode(3, "S1", par, kin, lim, q0, fo, perception = "truth")
+    b = SY.run_system_episode(3, "S1", par, kin, lim, q0, fo, perception = "truth")
+    assert a.outcome.state_hash == b.outcome.state_hash
