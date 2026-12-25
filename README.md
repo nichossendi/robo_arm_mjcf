@@ -2,7 +2,7 @@
 
 **A reproducible CAD-to-MuJoCo pipeline and seeded benchmark for a 3D-printable, hobby-servo pick-and-place arm.**
 
-> **Status:** The environment check, requirements, evaluation protocol, the kinematic and torque design study (`docs/DESIGN.md`) and a scripted reference model of the whole arm, CAD parts 1 and 2 (`docs/CAD_SPEC.md`) and the CAD-to-MuJoCo pipeline (`scripts/build_mjcf.py`, generating `sim/robo_arm.xml` from CAD tables and meshes) exist. The Fusion 360 CAD master and the results do not exist yet. The servo outlines in the CAD are provisional until the real servos are measured. A servo model (command frame, latency, quantisation, deadband, backlash, torque-speed limit) wraps the MJCF's ideal position actuators (`docs/ACTUATORS.md`) and inverse kinematics, trajectories and a collision-aware RRT-Connect planner run in a physics scene with a friction-held cube and free obstacles (`docs/TRAJECTORIES.md`, `docs/PLANNING.md`) and the cube and obstacle poses are estimated from a rendered overhead camera image (`docs/PERCEPTION.md`) and the whole system is run as an integrated pick-and-place with the failure taxonomy, the secondary metrics and a gripper test under contact (`docs/INTEGRATION.md`) and the benchmark of 15 cells has been run once on the held-out seeds (`docs/BENCHMARK.md`, `docs/RESULTS.md`), analysed for what drives its failures and for what each assumption would need measured (`docs/ERROR_ANALYSIS.md`, `docs/SIM2REAL_GAP.md`) and an exploratory experiment asks what a bench measurement of the servo stiffness would be worth to the controller (`docs/CALIBRATION_EXPERIMENT.md`). This README describes the plan and is updated as each part is finished. Nothing here has been validated on hardware and all results will be simulation results.
+> **Status:** The environment check, requirements, evaluation protocol, the kinematic and torque design study (`docs/DESIGN.md`) and a scripted reference model of the whole arm, CAD parts 1 and 2 (`docs/CAD_SPEC.md`) and the CAD-to-MuJoCo pipeline (`scripts/build_mjcf.py`, generating `sim/robo_arm.xml` from CAD tables and meshes) exist. The Fusion 360 CAD master and the results do not exist yet. The servo outlines in the CAD are provisional until the real servos are measured. A servo model (command frame, latency, quantisation, deadband, backlash, torque-speed limit) wraps the MJCF's ideal position actuators (`docs/ACTUATORS.md`) and inverse kinematics, trajectories and a collision-aware RRT-Connect planner run in a physics scene with a friction-held cube and free obstacles (`docs/TRAJECTORIES.md`, `docs/PLANNING.md`) and the cube and obstacle poses are estimated from a rendered overhead camera image (`docs/PERCEPTION.md`) and the whole system is run as an integrated pick-and-place with the failure taxonomy, the secondary metrics and a gripper test under contact (`docs/INTEGRATION.md`) and the benchmark of 15 cells has been run once on the held-out seeds (`docs/BENCHMARK.md`, `docs/RESULTS.md`), analysed for what drives its failures and for what each assumption would need measured (`docs/ERROR_ANALYSIS.md`, `docs/SIM2REAL_GAP.md`) and an exploratory experiment asks what a bench measurement of the servo stiffness would be worth to the controller (`docs/CALIBRATION_EXPERIMENT.md`). The project is closed with a report, a staged build decision and the limitations and ethics (`docs/REPORT.md`, `docs/BUILD_DECISION.md`, `docs/LIMITATIONS_ETHICS.md`). This README describes the plan and is updated as each part is finished. Nothing here has been validated on hardware and all results will be simulation results.
 
 ## What this project is
 
@@ -32,7 +32,7 @@ Requires Python 3.10 and macOS on Apple silicon (other platforms are untested). 
 ```bash
 conda create -n robo_env python=3.10
 conda activate robo_env
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # requirements.txt is enough to run the simulation. The dev file adds scipy, matplotlib and pytest
 python scripts/verify_mujoco.py
 ```
 
@@ -62,6 +62,7 @@ python scripts/run_error_analysis.py report             # docs/ERROR_ANALYSIS.md
 python scripts/run_calibration_experiment.py run --seeds 100  # stiffness-knowledge experiment on development seeds, 2,000 episodes (about 30 minutes)
 python scripts/run_calibration_experiment.py report     # docs/CALIBRATION_EXPERIMENT.md
 python scripts/run_benchmark.py --set heldout --report-only  # rebuild docs/BENCHMARK.md from results/heldout/episodes.csv (the held-out run itself is spent)
+python scripts/audit_documents.py                       # check that the figures quoted in the hand-written results documents come from generated documents or the results files
 ```
 
 ### CAD reference model (optional)
@@ -84,7 +85,9 @@ Directories marked *planned* are created as the work reaches them.
 
 ```
 README.md                This file
-requirements.txt         Pinned dependencies
+requirements.txt         Pinned dependencies of the simulation (mujoco, numpy)
+requirements-dev.txt     Pinned dependencies of the analysis scripts and the tests (adds scipy, matplotlib, pytest)
+REPRODUCING.md           One command per result, which documents are generated, what was and was not rerun on a clean checkout
 pytest.ini               Test configuration (puts src/ on the import path)
 LICENSE                  PolyForm Noncommercial 1.0.0 for code and documents
 LICENSE-CAD.md           CC BY-NC 4.0 notice for CAD, STL and design documents
@@ -103,11 +106,14 @@ docs/PERCEPTION.md       Generated accuracy of the image-based estimate, the who
 docs/INTEGRATION.md      Generated results of the integrated pick-and-place (C0, A1, A2, A3), the failure categories, the secondary metrics and the gripper test (F-04, F-07)
 docs/BENCHMARK.md        Generated results of the held-out benchmark: 15 cells of 500 episodes, Wilson intervals, prespecified comparisons, failure categories, secondary metrics
 docs/RESULTS.md          Findings and hypotheses read from the benchmark tables and the error analysis
+docs/REPORT.md           Short report of the whole project for a reader who has not seen the repository
+docs/BUILD_DECISION.md   Staged build decision with gates fixed before any measurement, unknowns and risks
+docs/LIMITATIONS_ETHICS.md  Limitations of the evidence, safety if the arm is built, legal and ethical points
 docs/ERROR_ANALYSIS.md  Generated, exploratory: success against randomisation scale, what separates failures (held-out rows), one-assumption-at-a-time runs
 docs/SIM2REAL_GAP.md     Generated sim-to-real gap table: nominal value, sensitivity and the measurement that would replace it, for each assumption
 docs/CALIBRATION_EXPERIMENT.md  Generated, exploratory: success of the randomised cells R2 and R4 when the gravity feed-forward is given a measured servo stiffness
 docs/figures/            Dimensioned drawing sheets (1 to 5), assembly renders of the arm and the tool and an example of the perception
-scripts/                 Command-line entry points (environment check, design study, design check, document audit, CAD build and drawings, MJCF build)
+scripts/                 Command-line entry points (environment check, design study, design check, document audits, CAD build and drawings, MJCF build, runners of the integration, benchmark, error analysis and calibration experiment)
 src/robo_arm_mjcf/       Library code (kinematics, statics, servos, gripper, design study, load sharing, CAD parameters and
                          reference model of part 1 (cad_params, cad_parts) and part 2 (tool_params, cad_tool),
                          mass tables (cad_mass), parameter table (arm_parameters), MJCF generator (mjcf_build),
@@ -154,9 +160,9 @@ results/heldout/         The held-out run: FREEZE.json (code, parameter and cell
 | 9 | Perception | done (rendered overhead image, model-fit estimator, whole system on development seeds, real camera error unmeasured) |
 | 10 | Integrated pick-and-place | done (failure classifier, secondary metrics, statistics, results rows, determinism test, gripper test, development seeds only) |
 | 11 | Held-out benchmark | done (15 cells x 500 episodes run once on the held-out seeds, frozen and guarded, C0 500/500 in S1 and S2, lowest cell R4 S2 49.6 %) |
-| 12 | Ablations and domain randomisation | done (the ablations and randomised cells ran. The exploratory error analysis, one-assumption-at-a-time runs on development seeds and the sim-to-real table) |
+| 12 | Ablations and domain randomisation | done (the ablations and randomised cells ran. The exploratory error analysis, one-assumption-at-a-time runs on development seeds and the sim-to-real table were next) |
 | 13 | Optional module (grasp-type experiment or a thin ROS 2 wrapper) | done in part (a stiffness-calibration experiment on development seeds, the grasp-type experiment and the ROS 2 wrapper were not done) |
-| 14 | Documentation, report, build-decision document | not started |
+| 14 | Documentation, report, build-decision document | done (report, staged build decision, limitations and ethics, REPRODUCING.md, document audit. No hardware, no Fusion 360 master) |
 
 ## Limitations
 
