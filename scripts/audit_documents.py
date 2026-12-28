@@ -119,7 +119,7 @@ def computed_metrics(rows) -> list:
 
 def computed_counts(root: Path = REPO_ROOT) -> str:
     """
-    Counts written as 'k of n', recomputed from the per-episode files: successes per held-out cell, failures per category,
+    Counts written as 'k of n', recomputed from the per-episode files: successes per held-out cell, failures per category
     and the episodes lost (succeeded with nothing randomised, failed here) per group of the one-at-a-time runs, per family and for both.
     """
     out = []
@@ -155,6 +155,21 @@ def computed_counts(root: Path = REPO_ROOT) -> str:
         for g in {g for g, _ in lost}:
             n = sum(lost[(g, fam)][0] for fam in ("S1", "S2") if (g, fam) in lost)
             l = sum(lost[(g, fam)][1] for fam in ("S1", "S2") if (g, fam) in lost)
+            out.append(f"{l} of {n}")
+    pairs = root / "results" / "analysis" / "interaction_dev.csv"
+    if ofat.exists() and pairs.exists():                       # the pairs of the interaction experiment, lost against the same baseline
+        with open(pairs, newline = "") as f:
+            prow = list(csv.DictReader(f))
+        lost = {}
+        for r in prow:
+            k = (r["pair"], r["family"])
+            n, l = lost.get(k, (0, 0))
+            lost[k] = (n + 1, l + (1 if base.get((r["family"], r["seed"])) == 1 and not int(r["success"]) else 0))
+        for n, l in lost.values():
+            out.append(f"{l} of {n}")
+        for pr in {p for p, _ in lost}:
+            n = sum(lost[(pr, fam)][0] for fam in ("S1", "S2") if (pr, fam) in lost)
+            l = sum(lost[(pr, fam)][1] for fam in ("S1", "S2") if (pr, fam) in lost)
             out.append(f"{l} of {n}")
     return "\n".join(out)
 

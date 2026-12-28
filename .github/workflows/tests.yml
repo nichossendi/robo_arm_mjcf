@@ -1,0 +1,76 @@
+# Continuous integration: the test suite, the document audits and the regeneration of the generated documents.
+# Written and NOT yet run on GitHub: the commands in it were run
+# locally in the same order. If the first run fails at the rendering step, set MUJOCO_GL = osmesa in `env:` and see REPRODUCING.md.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: System libraries for headless rendering and video
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri libglx-mesa0 libgles2 libosmesa6 ffmpeg
+
+      - name: Install
+        run: pip install -r requirements-dev.txt
+
+      - name: Environment check
+        run: python scripts/verify_mujoco.py
+
+      - name: Tests (the CadQuery tests are skipped here, see the cad job)
+        run: python -m pytest -q
+
+      - name: Document audits
+        run: |
+          python scripts/audit_design_doc.py
+          python scripts/audit_documents.py
+
+      - name: Regenerate the generated documents from the stored results and require that nothing changes
+        run: |
+          python scripts/run_benchmark.py --set heldout --report-only
+          python scripts/run_error_analysis.py report
+          python scripts/run_calibration_experiment.py report
+          python scripts/run_interaction_experiment.py report
+          git diff --exit-code -- docs/BENCHMARK.md docs/ERROR_ANALYSIS.md docs/SIM2REAL_GAP.md docs/CALIBRATION_EXPERIMENT.md docs/INTERACTION_EXPERIMENT.md
+
+  cad:
+    # CadQuery is a large dependency. This job is allowed to fail until it has been seen to pass.
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri libglx-mesa0 libgles2 libosmesa6
+
+      - name: Install
+        run: pip install -r requirements-dev.txt -r requirements-cad.txt
+
+      - name: Tests including the CAD parts
+        run: python -m pytest -q tests/test_cad_parts.py tests/test_cad_spec_doc.py tests/test_mjcf_pipeline.py tests/test_topopt.py

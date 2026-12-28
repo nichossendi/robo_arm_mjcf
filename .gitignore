@@ -19,3 +19,4 @@ results/scratch/
 # Full sweep outputs (about 10 MB, rebuilt in about a minute by scripts/design_study.py).
 # results/design/summary_best_per_topology.csv is small and IS kept in git.
 results/design/sweep_*.csv
+MUJOCO_LOG.TXT

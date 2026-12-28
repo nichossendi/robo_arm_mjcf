@@ -17,7 +17,7 @@ This is a recommendation. It rests on the evidence in section 1 and on the unkno
 * The cycle time was 7.5 s (S1) and 8.1 s (S2) at the median and the median placement error was 2.8 mm (S1) and 3.4 mm (S2) at nominal values (Table 4). These are simulation values at nominal parameters for one object (a 30 mm cube) and say nothing about other objects.
 * The torque margin of the shoulder holds at nominal: utilisation 0.596 with the reference-model masses (limit 1.0, requirement F-03).
 
-**Against building, or reasons for caution.**
+**Against building or reasons for caution.**
 
 * **The assumptions are unmeasured.** At k = 2, twice the register's distance from nominal, success fell to 62.2 % (S1) and 49.6 % (S2). The register is my estimate of how far a real hobby servo can be from its datasheet. I do not know that it is wide enough. The figures at k = 2 are an extrapolation.
 * **The assumptions interact.** Each of the single assumptions moved to its k = 2 range lost few episodes alone, but the thirteen plant assumptions together lost 20 of 100 (S1) and 37 of 100 (S2) on development seeds (`docs/ERROR_ANALYSIS.md`). Measuring one parameter well does not make the others safe.
@@ -33,6 +33,7 @@ The error analysis and the calibration experiment (both exploratory, development
 * Alone, the assumptions that lost most episodes at k = 2 were the camera (A-09, A-10), the position-loop stiffness (A-15), the deadband (A-04) and the usable torque (A-01). Friction and object mass lost none (`docs/SIM2REAL_GAP.md`).
 * A gravity feed-forward that knows the stiffness raised the success rate at k = 2 from 61 % to 71 % (both families together, 200 episodes per row) when the stiffness was measured to within 25 % and the same with the exact value (`docs/CALIBRATION_EXPERIMENT.md`, Table 3). A 50 % error gave 66 %, which cannot be told from no measurement. So a lever, a kitchen scale and a protractor are enough for the most useful single parameter.
 * About 10 of the 39 points lost at k = 2 are recovered this way. The rest comes from the other assumptions, which the stiffness does not touch.
+* The pair experiment (`docs/INTERACTION_EXPERIMENT.md`, exploratory) found that the deadband (A-04) loses far more episodes together with the camera error or the backlash (A-05) than the two lose separately. So the deadband and backlash tests of Stage 0 and the camera calibration of Stage 3 should be read together: a camera error that is tolerable alone may not be tolerable with a deadband at the upper end of its range. This is a simulation result at k = 2, not a measured effect.
 
 A rough bench measurement is therefore worth making before any money goes into printing and it turns the first hardware result into something that can be compared with the simulation: the measured value replaces an assumption, the experiments are rerun with it and the result is reported with the date and method.
 
