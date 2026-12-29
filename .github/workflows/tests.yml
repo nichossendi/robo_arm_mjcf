@@ -1,6 +1,6 @@
 # Continuous integration: the test suite, the document audits and the regeneration of the generated documents.
-# Written and NOT yet run on GitHub: the commands in it were run
-# locally in the same order. If the first run fails at the rendering step, set MUJOCO_GL = osmesa in `env:` and see REPRODUCING.md.
+# The first run on GitHub (28/12/2026) failed in the pytest step of both jobs although the same commands pass on a clean
+# checkout in a container. The cause is not yet known. -rfE and --tb=short put the failing test names and a short traceback in the log.
 name: tests
 
 on:
@@ -15,9 +15,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
           cache: pip
@@ -35,7 +35,7 @@ jobs:
         run: python scripts/verify_mujoco.py
 
       - name: Tests (the CadQuery tests are skipped here, see the cad job)
-        run: python -m pytest -q
+        run: python -m pytest -q -rfE --tb=short
 
       - name: Document audits
         run: |
@@ -56,9 +56,9 @@ jobs:
     continue-on-error: true
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
           cache: pip
@@ -73,4 +73,4 @@ jobs:
         run: pip install -r requirements-dev.txt -r requirements-cad.txt
 
       - name: Tests including the CAD parts
-        run: python -m pytest -q tests/test_cad_parts.py tests/test_cad_spec_doc.py tests/test_mjcf_pipeline.py tests/test_topopt.py
+        run: python -m pytest -q -rfE --tb=short tests/test_cad_parts.py tests/test_cad_spec_doc.py tests/test_mjcf_pipeline.py tests/test_topopt.py
